@@ -1,6 +1,6 @@
 'use client'
 
-import { Loader2 } from 'lucide-react'
+import { GanttView } from '@/components/gantt/GanttView'
 import { TopHeader } from '@/components/layout/TopHeader'
 import { Toast } from '@/components/ui/Toast'
 import { useWorkspace } from '@/hooks/useWorkspace'
@@ -28,26 +28,16 @@ export function WorkspaceApp({ username, initialDate }: WorkspaceAppProps) {
 
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 space-y-4">
         {workspace.activeTab === 'daily' && (
-          <section id="view-daily" className="space-y-3">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 min-h-[640px] h-[calc(100vh-195px)] flex flex-col items-center justify-center text-center space-y-2">
-              {workspace.loading ? (
-                <div className="inline-flex items-center gap-2 text-sm text-slate-500">
-                  <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
-                  <span>正在加载 {workspace.currentDate} 的甘特图数据...</span>
-                </div>
-              ) : (
-                <>
-                  <h2 className="text-sm font-semibold text-slate-800">
-                    甘特图 Plan/Do 主视图容器（{workspace.currentDate}）
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    当前日期已载入 {dayTasksCount} 项排期记录（近 7 天共 {workspace.tasks.length}{' '}
-                    项）
-                  </p>
-                </>
-              )}
-            </div>
-          </section>
+          <GanttView
+            currentDate={workspace.currentDate}
+            tasks={workspace.tasks}
+            loading={workspace.loading}
+            onDateChange={workspace.setCurrentDate}
+            onAddTask={workspace.addTask}
+            onOptimisticTaskPatch={workspace.updateTaskOptimistic}
+            onCommitTaskPatch={workspace.commitTaskPatch}
+            onDeleteTask={workspace.deleteTask}
+          />
         )}
 
         {workspace.activeTab === 'overview' && (
