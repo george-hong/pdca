@@ -1,0 +1,1920 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>个人 PDCA 甘特图工作台</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    .card-hover {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card-hover:hover {
+      box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06);
+    }
+    .gantt-bar {
+      user-select: none;
+      touch-action: none;
+    }
+    .gantt-resize-handle {
+      cursor: ew-resize;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 顶部导航栏 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="gantt-chart" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">个人 PDCA 甘特图工作台</h1>
+          <p class="text-xs text-slate-500">时间轴计划（Plan）· 实际执行（Do）· 偏差复盘（Check &amp; Act）</p>
+        </div>
+      </div>
+
+      <!-- 日期切换 -->
+      <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <button id="prev-day-btn" class="p-1.5 rounded-lg hover:bg-white text-slate-600 transition" title="前一天">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <input id="date-picker" type="date" class="bg-transparent text-xs sm:text-sm font-medium text-slate-800 px-1.5 py-1 focus:outline-none cursor-pointer" />
+        <button id="next-day-btn" class="p-1.5 rounded-lg hover:bg-white text-slate-600 transition" title="后一天">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+        <button id="today-btn" class="px-2.5 py-1 text-xs font-medium bg-white text-indigo-600 rounded-lg shadow-sm hover:bg-indigo-50 transition">
+          今天
+        </button>
+      </div>
+
+      <!-- 视图切换 -->
+      <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-full sm:w-auto justify-center">
+        <button data-tab="daily" class="tab-btn active flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center justify-center gap-1.5">
+          <i data-lucide="gantt-chart" class="w-4 h-4"></i>
+          <span>甘特图 Plan/Do</span>
+        </button>
+        <button data-tab="overview" class="tab-btn flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>数据总览</span>
+        </button>
+        <button data-tab="habits" class="tab-btn flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="check-square" class="w-4 h-4"></i>
+          <span>习惯打卡</span>
+        </button>
+        <button data-tab="review" class="tab-btn flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Check &amp; Act</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 space-y-4">
+    <!-- 视图 1：甘特图 Plan / Do -->
+    <section id="view-daily" class="space-y-3">
+      <!-- 甘特图主面板 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3 relative">
+        <!-- 工具栏与图例 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs">
+              <button id="gantt-mode-day" class="gantt-mode-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 font-semibold shadow-sm transition">日时间轴甘特图</button>
+              <button id="gantt-mode-week" class="gantt-mode-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 font-medium transition">近 7 天周甘特图</button>
+            </div>
+            <div class="flex items-center gap-1 text-xs">
+              <button data-filter="all" class="filter-btn px-2.5 py-1 rounded-lg bg-slate-900 text-white">全部</button>
+              <button data-filter="work" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">工作</button>
+              <button data-filter="habit" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">习惯</button>
+              <button data-filter="unplanned" class="filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100">计划外</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <span class="hidden xl:inline-flex items-center gap-1.5">
+              <span class="w-3.5 h-2.5 rounded bg-indigo-500/25 border border-indigo-500 inline-block"></span>
+              <span>Plan 计划</span>
+            </span>
+            <span class="hidden xl:inline-flex items-center gap-1.5">
+              <span class="w-3.5 h-2.5 rounded bg-emerald-500 inline-block"></span>
+              <span>Do 实际</span>
+            </span>
+            <span class="hidden xl:inline-flex items-center gap-1.5">
+              <span class="w-3.5 h-2.5 rounded bg-amber-500 inline-block"></span>
+              <span>超时</span>
+            </span>
+            <span class="hidden xl:inline-flex items-center gap-1.5">
+              <span class="w-3.5 h-2.5 rounded bg-rose-500 inline-block"></span>
+              <span>计划外</span>
+            </span>
+            <button id="scroll-default-window-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition inline-flex items-center gap-1" title="将时间轴快速定位回 07:00 - 21:00">
+              <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+              <span>定位 07:00-21:00</span>
+            </button>
+
+            <!-- 右上角新增任务按钮与浮层卡片锚点 -->
+            <div class="relative" id="add-card-anchor">
+              <button id="toggle-add-card-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition inline-flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>新增任务</span>
+              </button>
+
+              <!-- 新增任务浮层卡片 -->
+              <div id="add-task-card" class="hidden absolute right-0 top-11 z-40 w-[340px] sm:w-[400px] bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 space-y-3.5">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <div class="inline-flex bg-slate-100 p-0.5 rounded-lg text-xs">
+                    <button type="button" id="add-mode-plan" class="px-2.5 py-1 rounded-md bg-indigo-600 text-white font-semibold transition">计划内 Plan</button>
+                    <button type="button" id="add-mode-unplanned" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 font-medium transition">计划外 Do</button>
+                  </div>
+                  <button type="button" id="close-add-card-btn" class="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition" title="关闭">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                <form id="add-task-form" class="space-y-3">
+                  <div>
+                    <div id="add-form-heading" class="text-xs font-semibold text-slate-700 mb-1.5">排期新增任务或习惯</div>
+                    <input id="new-task-title" type="text" required placeholder="输入任务或习惯内容，例如：核心模块开发 / 英文阅读..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-[11px] text-slate-500 mb-1">任务分类</label>
+                      <select id="new-task-category" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="work">工作任务</option>
+                        <option value="habit">个人习惯</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-[11px] text-slate-500 mb-1">开始时间</label>
+                      <input id="new-task-start" type="time" value="14:00" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-[11px] text-slate-500 mb-1">时长（分钟）</label>
+                      <div class="relative">
+                        <input id="new-task-minutes" type="number" min="15" max="480" step="15" value="60" required class="w-full px-3 py-2 pr-12 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <span class="absolute right-3 top-2.5 text-xs text-slate-400">分钟</span>
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block text-[11px] text-slate-500 mb-1">备注说明</label>
+                      <input id="new-task-note" type="text" placeholder="预期产出（可选）" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    </div>
+                  </div>
+
+                  <button id="add-task-submit-btn" type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>确认添加</span>
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 甘特图渲染容器（更大高度） -->
+        <div id="gantt-container" class="overflow-x-auto min-h-[640px] h-[calc(100vh-195px)] border border-slate-200 rounded-xl bg-white relative"></div>
+      </div>
+    </section>
+
+    <!-- 视图 1.5：独立的数据总览页面 -->
+    <section id="view-overview" class="hidden space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-hover">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
+            <span>当日计划完成率</span>
+            <i data-lucide="target" class="w-4 h-4 text-indigo-500"></i>
+          </div>
+          <div class="text-3xl font-bold text-slate-900" id="kpi-completion">0%</div>
+          <div class="text-xs text-slate-400 mt-1" id="kpi-completion-sub">0 / 0 项已完成</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-hover">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
+            <span>计划 vs 实际耗时</span>
+            <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <div class="text-3xl font-bold text-slate-900" id="kpi-hours">0h / 0h</div>
+          <div class="text-xs mt-1" id="kpi-hours-diff">耗时偏差 0m</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-hover">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
+            <span>今日习惯达成</span>
+            <i data-lucide="flame" class="w-4 h-4 text-emerald-500"></i>
+          </div>
+          <div class="text-3xl font-bold text-slate-900" id="kpi-habits">0 / 0</div>
+          <div class="text-xs text-slate-400 mt-1" id="kpi-habits-sub">保持连续记录</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-hover flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
+            <span>快捷操作</span>
+            <i data-lucide="sparkles" class="w-4 h-4 text-violet-500"></i>
+          </div>
+          <div class="flex flex-col gap-2 mt-1">
+            <button id="open-report-btn" class="w-full px-3 py-2 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl transition">
+              生成复盘报告
+            </button>
+            <button id="defer-unfinished-btn" class="w-full px-3 py-2 text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition">
+              未完成顺延明日
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <h3 class="text-base font-bold text-slate-900 mb-3">当日任务状态明细</h3>
+        <div id="overview-task-summary" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- 视图 2：习惯打卡 -->
+    <section id="view-habits" class="hidden space-y-5">
+      <form id="add-habit-form" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="px-2 py-0.5 text-xs font-semibold rounded-md bg-emerald-100 text-emerald-700">HABIT</span>
+          <h2 class="text-sm font-semibold text-slate-800">新增每日习惯项</h2>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <input id="new-habit-name" type="text" required placeholder="习惯名称，例如：早间复盘 / 英语阅读 / 运动 30 分钟" class="sm:col-span-6 px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div class="sm:col-span-3 relative">
+            <input id="new-habit-minutes" type="number" min="5" max="300" step="5" value="30" required class="w-full px-3 py-2 pr-14 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <span class="absolute right-3 top-2.5 text-xs text-slate-400">目标分钟</span>
+          </div>
+          <button type="submit" class="sm:col-span-3 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition flex items-center justify-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>添加习惯</span>
+          </button>
+        </div>
+      </form>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">近 7 天习惯连续追踪</h3>
+            <p class="text-xs text-slate-500 mt-0.5">点击任意日期方块可切换打卡状态，支持记录实际投入时长</p>
+          </div>
+        </div>
+        <div id="habit-table-container" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- 视图 3：Check & Act 复盘总结 -->
+    <section id="view-review" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 近7天趋势图 -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">近 7 天计划 vs 实际耗时对比</h3>
+              <p class="text-xs text-slate-500">观察预估准确性与每日精力分布（单位：小时）</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="pdca-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Check & Act 结构化复盘表单 -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 text-xs font-semibold rounded-md bg-amber-100 text-amber-700">C · 检查</span>
+                <span class="px-2 py-0.5 text-xs font-semibold rounded-md bg-violet-100 text-violet-700">A · 改进</span>
+                <h3 class="text-base font-bold text-slate-900">当日复盘记录</h3>
+              </div>
+              <span id="review-date-label" class="text-xs font-medium text-slate-500"></span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Check 1：今日做得好的地方 / 关键成果</label>
+              <textarea id="review-wins" rows="2" placeholder="例如：上午专注完成核心需求文档，没有被消息打断..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Check 2：未完成原因 / 耗时偏差卡点</label>
+              <textarea id="review-blockers" rows="2" placeholder="例如：临时会议占用 1 小时，低估了联调排查时间..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Act：下一步改进行动（明天如何调整）</label>
+              <textarea id="review-act" rows="2" placeholder="例如：明天把深度工作块提前到 9:30-11:30，预留 20% 缓冲时间..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500"></textarea>
+            </div>
+          </div>
+
+          <button id="save-review-btn" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl transition">
+            保存当日复盘
+          </button>
+        </div>
+      </div>
+
+      <!-- 数据备份与二次开发接口区 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h4 class="text-sm font-bold text-slate-800">数据存储与迁移</h4>
+          <p class="text-xs text-slate-500">当前数据保存在浏览器本地（localStorage），支持导出 JSON 备份或接入你自己的后端 API。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="export-json-btn" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1.5">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>导出 JSON</span>
+          </button>
+          <label class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>导入 JSON</span>
+            <input id="import-json-input" type="file" accept="application/json" class="hidden" />
+          </label>
+          <button id="reset-demo-btn" class="px-3 py-1.5 text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg transition">
+            恢复示例数据
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 甘特任务详情编辑弹窗 -->
+  <div id="task-modal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 text-xs font-semibold rounded-md bg-indigo-100 text-indigo-700">PDCA 详情</span>
+          <h3 class="text-base font-bold text-slate-900">编辑计划与实际执行记录</h3>
+        </div>
+        <button id="close-task-modal-btn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="edit-task-form" class="space-y-3.5">
+        <input type="hidden" id="edit-task-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">任务名称</label>
+          <input id="edit-task-title" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">分类</label>
+            <select id="edit-task-category" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="work">工作任务</option>
+              <option value="habit">个人习惯</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">执行状态</label>
+            <select id="edit-task-status" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="planned">计划中</option>
+              <option value="in_progress">进行中</option>
+              <option value="done">已完成</option>
+              <option value="deferred">已顺延</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50/70 border border-rose-200 cursor-pointer select-none">
+          <input id="edit-task-unplanned" type="checkbox" class="rounded text-rose-600 focus:ring-rose-500" />
+          <span class="text-xs font-semibold text-rose-800">这是计划外临时插入的工作（无 Plan，仅记录实际 Do）</span>
+        </label>
+
+        <div id="edit-plan-section" class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-2">
+          <div class="text-xs font-bold text-indigo-800">Plan（计划时段）</div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1">计划开始时间</label>
+              <input id="edit-plan-start" type="time" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1">计划时长（分钟）</label>
+              <input id="edit-plan-minutes" type="number" min="0" max="480" step="15" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+          </div>
+          <input id="edit-plan-note" type="text" placeholder="预期产出 / 计划备注" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" />
+        </div>
+
+        <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-800">Do（实际执行时段）</span>
+            <button type="button" id="sync-plan-to-do-btn" class="text-[11px] font-medium text-emerald-700 hover:underline">按计划时间填充</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1">实际开始时间</label>
+              <input id="edit-actual-start" type="time" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1">实际时长（分钟）</label>
+              <input id="edit-actual-minutes" type="number" min="0" max="480" step="5" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+          </div>
+          <input id="edit-actual-note" type="text" placeholder="实际完成情况记录" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-amber-800 mb-1">Check（偏差原因 / 卡点说明）</label>
+          <input id="edit-check-reason" type="text" placeholder="例如：临时会议占用、需求理解偏差等（可选）" class="w-full px-3 py-2 text-xs bg-amber-50/40 border border-amber-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400" />
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button type="button" id="modal-delete-task-btn" class="px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>删除任务</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="modal-cancel-btn" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">取消</button>
+            <button type="submit" class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition">保存修改</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 复盘报告预览弹窗 -->
+  <div id="report-modal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl space-y-4 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">PDCA 工作总结报告（Markdown）</h3>
+        <button id="close-report-btn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <textarea id="report-content" readonly class="flex-1 min-h-[280px] w-full p-3 text-xs sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none"></textarea>
+      <div class="flex items-center justify-end gap-2">
+        <button id="copy-report-btn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition flex items-center gap-1.5">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+          <span>复制 Markdown</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部轻量 Toast 提示 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm shadow-lg transition"></div>
+
+  <script>
+    const STORAGE_KEY = 'personal_pdca_workspace_gantt_v3';
+    const DAY_START_HOUR = 0;
+    const DAY_END_HOUR = 24;
+    const TOTAL_DAY_MINS = (DAY_END_HOUR - DAY_START_HOUR) * 60; // 1440m (24h)
+    const DEFAULT_VIEW_START_HOUR = 7;
+    const DEFAULT_VIEW_HOURS = 14; // 07:00 - 21:00
+
+    function formatDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function addDays(dateStr, offset) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + offset);
+      return formatDate(dt);
+    }
+
+    function getTodayStr() {
+      return '2026-12-04';
+    }
+
+    function timeToOffsetMins(timeStr) {
+      if (!timeStr || !timeStr.includes(':')) return 60;
+      const [h, m] = timeStr.split(':').map(Number);
+      return (h - DAY_START_HOUR) * 60 + m;
+    }
+
+    function offsetMinsToTime(offset) {
+      const clamped = Math.max(0, Math.min(TOTAL_DAY_MINS - 15, Math.round(offset / 15) * 15));
+      const total = DAY_START_HOUR * 60 + clamped;
+      const h = Math.floor(total / 60);
+      const m = total % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function addMinsToTime(timeStr, mins) {
+      const offset = timeToOffsetMins(timeStr) + mins;
+      const total = DAY_START_HOUR * 60 + Math.max(0, Math.min(TOTAL_DAY_MINS, offset));
+      const h = Math.floor(total / 60);
+      const m = total % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function buildSeedData() {
+      const today = getTodayStr();
+      const d1 = addDays(today, -1);
+      const d2 = addDays(today, -2);
+      const d3 = addDays(today, -3);
+      return {
+        tasks: [
+          {
+            id: 't1',
+            date: today,
+            category: 'habit',
+            title: '早间计划梳理 & 行业资讯浏览',
+            planStart: '08:30',
+            planMinutes: 30,
+            actualStart: '08:30',
+            actualMinutes: 30,
+            status: 'done',
+            planNote: '确定今日 3 件核心产出',
+            actualNote: '按时完成',
+            checkReason: ''
+          },
+          {
+            id: 't2',
+            date: today,
+            category: 'work',
+            title: '梳理个人 PDCA 站点甘特图数据结构',
+            planStart: '09:30',
+            planMinutes: 90,
+            actualStart: '09:30',
+            actualMinutes: 75,
+            status: 'done',
+            planNote: '完成 Plan/Do 双轨数据模型',
+            actualNote: '提前 15 分钟完成设计并验证',
+            checkReason: ''
+          },
+          {
+            id: 't_unplanned_1',
+            date: today,
+            category: 'work',
+            isUnplanned: true,
+            title: '临时线上异常排查与同事协作沟通',
+            planStart: '',
+            planMinutes: 0,
+            actualStart: '11:15',
+            actualMinutes: 45,
+            status: 'done',
+            planNote: '',
+            actualNote: '定位缓存失效问题并协助回滚',
+            checkReason: '计划外突发插单，挤压了午休前时间'
+          },
+          {
+            id: 't3',
+            date: today,
+            category: 'work',
+            title: '完成本周工作周报与下周优先级排期',
+            planStart: '14:00',
+            planMinutes: 60,
+            actualStart: '14:15',
+            actualMinutes: 75,
+            status: 'in_progress',
+            planNote: '整理 3 项核心产出与阻塞点',
+            actualNote: '已整理完产出，待补充下周排期',
+            checkReason: '临时沟通导致延后 15 分钟开始'
+          },
+          {
+            id: 't4',
+            date: today,
+            category: 'habit',
+            title: '英文技术文档阅读与笔记',
+            planStart: '19:30',
+            planMinutes: 45,
+            actualStart: '',
+            actualMinutes: 0,
+            status: 'planned',
+            planNote: '阅读 React 19 / Next.js 章节',
+            actualNote: '',
+            checkReason: ''
+          },
+          {
+            id: 't5',
+            date: d1,
+            category: 'work',
+            title: '接口联调与异常边界测试',
+            planStart: '10:00',
+            planMinutes: 90,
+            actualStart: '10:00',
+            actualMinutes: 120,
+            status: 'done',
+            planNote: '覆盖登录与分页接口',
+            actualNote: '多花了 30 分钟排查鉴权超时',
+            checkReason: '预估未包含联调环境排查时间'
+          },
+          {
+            id: 't6',
+            date: d2,
+            category: 'work',
+            title: '需求评审与原型走查',
+            planStart: '15:00',
+            planMinutes: 60,
+            actualStart: '15:00',
+            actualMinutes: 60,
+            status: 'done',
+            planNote: '确认交互细节',
+            actualNote: '按时完成',
+            checkReason: ''
+          },
+          {
+            id: 't7',
+            date: d3,
+            category: 'work',
+            title: '整理月度项目复盘文档',
+            planStart: '16:00',
+            planMinutes: 75,
+            actualStart: '16:15',
+            actualMinutes: 90,
+            status: 'done',
+            planNote: '输出 3 条改进项',
+            actualNote: '补充了耗时数据对比图表',
+            checkReason: ''
+          }
+        ],
+        habits: [
+          {
+            id: 'h1',
+            name: '早间 10 分钟列今日 Plan',
+            targetMinutes: 10,
+            logs: {
+              [addDays(today, -4)]: { done: true, actualMinutes: 10 },
+              [addDays(today, -3)]: { done: true, actualMinutes: 10 },
+              [addDays(today, -2)]: { done: false, actualMinutes: 0 },
+              [addDays(today, -1)]: { done: true, actualMinutes: 12 },
+              [today]: { done: true, actualMinutes: 10 }
+            }
+          },
+          {
+            id: 'h2',
+            name: '技术阅读 / 学习输出',
+            targetMinutes: 30,
+            logs: {
+              [addDays(today, -4)]: { done: true, actualMinutes: 35 },
+              [addDays(today, -3)]: { done: true, actualMinutes: 30 },
+              [addDays(today, -2)]: { done: true, actualMinutes: 25 },
+              [addDays(today, -1)]: { done: true, actualMinutes: 30 },
+              [today]: { done: false, actualMinutes: 0 }
+            }
+          },
+          {
+            id: 'h3',
+            name: '晚间运动 / 拉伸放松',
+            targetMinutes: 25,
+            logs: {
+              [addDays(today, -3)]: { done: true, actualMinutes: 25 },
+              [addDays(today, -1)]: { done: true, actualMinutes: 30 },
+              [today]: { done: false, actualMinutes: 0 }
+            }
+          }
+        ],
+        reviews: {
+          [today]: {
+            wins: '核心甘特图数据结构比预期快 15 分钟完成，思路清晰。',
+            blockers: '下午临时沟通打断了周报整理节奏，开始时间推迟 15 分钟。',
+            actNext: '明天上午 9:30-11:30 设为免打扰深度工作块，先做高优先级输出。'
+          }
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.habits)) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return buildSeedData();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    let state = loadState();
+    let currentDate = getTodayStr();
+    let currentTab = 'daily';
+    let currentFilter = 'all';
+    let ganttMode = 'day'; // 'day' | 'week'
+    let addFormMode = 'plan'; // 'plan' | 'unplanned'
+    let chartInstance = null;
+    let dragContext = null;
+    let lastHourWidthPx = 78;
+    let hasInitializedDayScroll = false;
+
+    const STATUS_MAP = {
+      planned: { label: '计划中', cls: 'bg-slate-100 text-slate-700' },
+      in_progress: { label: '进行中', cls: 'bg-amber-100 text-amber-700' },
+      done: { label: '已完成', cls: 'bg-emerald-100 text-emerald-700' },
+      deferred: { label: '已顺延', cls: 'bg-rose-100 text-rose-700' }
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderKPIs() {
+      const dayTasks = state.tasks.filter(t => t.date === currentDate);
+      const plannedTasks = dayTasks.filter(t => !t.isUnplanned);
+      const unplannedTasks = dayTasks.filter(t => t.isUnplanned);
+      const donePlanned = plannedTasks.filter(t => t.status === 'done').length;
+      const pct = plannedTasks.length > 0 ? Math.round((donePlanned / plannedTasks.length) * 100) : 0;
+
+      const planMins = plannedTasks.reduce((sum, t) => sum + (Number(t.planMinutes) || 0), 0);
+      const actualMins = dayTasks.reduce((sum, t) => sum + (Number(t.actualMinutes) || 0), 0);
+      const unplannedMins = unplannedTasks.reduce((sum, t) => sum + (Number(t.actualMinutes) || 0), 0);
+      const diffMins = actualMins - planMins;
+
+      document.getElementById('kpi-completion').textContent = `${pct}%`;
+      document.getElementById('kpi-completion-sub').textContent = `计划内 ${donePlanned}/${plannedTasks.length} 完成 · 计划外 ${unplannedTasks.length} 项`;
+
+      document.getElementById('kpi-hours').textContent = `${(planMins / 60).toFixed(1)}h / ${(actualMins / 60).toFixed(1)}h`;
+      const diffEl = document.getElementById('kpi-hours-diff');
+      const unplannedNote = unplannedMins > 0 ? `（含计划外 ${unplannedMins}m）` : '';
+      if (diffMins > 0) {
+        diffEl.textContent = `实际超出计划 +${diffMins}m${unplannedNote}`;
+        diffEl.className = 'text-xs mt-1 text-amber-600';
+      } else if (diffMins < 0) {
+        diffEl.textContent = `比计划节省 ${Math.abs(diffMins)}m${unplannedNote}`;
+        diffEl.className = 'text-xs mt-1 text-emerald-600';
+      } else {
+        diffEl.textContent = `与计划耗时一致${unplannedNote}`;
+        diffEl.className = 'text-xs mt-1 text-slate-400';
+      }
+
+      const habitTotal = state.habits.length;
+      const habitDone = state.habits.filter(h => h.logs && h.logs[currentDate] && h.logs[currentDate].done).length;
+      document.getElementById('kpi-habits').textContent = `${habitDone} / ${habitTotal}`;
+      document.getElementById('kpi-habits-sub').textContent = habitTotal > 0 ? `今日完成率 ${Math.round((habitDone / habitTotal) * 100)}%` : '暂无习惯项';
+
+      const summaryEl = document.getElementById('overview-task-summary');
+      if (summaryEl) {
+        if (dayTasks.length === 0) {
+          summaryEl.innerHTML = '<div class="col-span-full text-sm text-slate-400 py-4 text-center">当日暂无任务记录</div>';
+        } else {
+          summaryEl.innerHTML = dayTasks.map(t => {
+            const st = STATUS_MAP[t.status] || STATUS_MAP.planned;
+            return `
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 text-[11px] font-medium rounded-md ${st.cls}">${st.label}</span>
+                  <span class="text-xs text-slate-500">P ${t.planMinutes}m / D ${t.actualMinutes || 0}m</span>
+                </div>
+                <div class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(t.title)}</div>
+                <div class="text-xs text-slate-500 truncate">${escapeHtml(t.actualNote || t.planNote || '暂无备注')}</div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function scrollToDefaultDayWindow(smooth = false) {
+      const container = document.getElementById('gantt-container');
+      if (!container) return;
+      const targetLeft = DEFAULT_VIEW_START_HOUR * lastHourWidthPx;
+      if (smooth && container.scrollTo) {
+        container.scrollTo({ left: targetLeft, behavior: 'smooth' });
+      } else {
+        container.scrollLeft = targetLeft;
+      }
+      hasInitializedDayScroll = true;
+    }
+
+    function renderDayGantt() {
+      const container = document.getElementById('gantt-container');
+      const prevScrollLeft = container.scrollLeft;
+      const leftColPx = 288;
+      const visibleWidth = container.clientWidth > 400 ? container.clientWidth : 1240;
+      const hourPx = Math.max(66, Math.floor((visibleWidth - leftColPx) / DEFAULT_VIEW_HOURS));
+      lastHourWidthPx = hourPx;
+      const timelinePx = hourPx * 24;
+      const totalTablePx = leftColPx + timelinePx;
+
+      const dayTasks = state.tasks
+        .filter(t => {
+          if (t.date !== currentDate) return false;
+          if (currentFilter === 'all') return true;
+          if (currentFilter === 'unplanned') return !!t.isUnplanned;
+          return t.category === currentFilter;
+        })
+        .sort((a, b) => timeToOffsetMins(a.planStart || a.actualStart) - timeToOffsetMins(b.planStart || b.actualStart));
+
+      const hours = [];
+      for (let h = DAY_START_HOUR; h < DAY_END_HOUR; h++) {
+        hours.push(h);
+      }
+
+      const hourColsHtml = hours.map(h => {
+        const label = `${String(h).padStart(2, '0')}:00`;
+        const isOffHours = h < 7 || h >= 21;
+        return `<div style="width:${hourPx}px" class="shrink-0 border-l border-slate-200/70 text-[11px] ${isOffHours ? 'text-slate-400 bg-slate-100/80' : 'text-slate-600'} pl-1.5 py-2 font-medium select-none">${label}</div>`;
+      }).join('');
+
+      const gridLinesHtml = hours.map(h => {
+        const isOffHours = h < 7 || h >= 21;
+        return `<div style="width:${hourPx}px" class="shrink-0 border-l border-slate-100 h-full ${isOffHours ? 'bg-slate-50/80' : ''}"></div>`;
+      }).join('');
+
+      const createRowHtml = `
+        <div class="flex bg-slate-50/50">
+          <div class="w-72 shrink-0 p-3 border-r border-slate-200 sticky left-0 z-20 bg-slate-50 flex flex-col justify-center gap-1.5 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)]">
+            <div class="flex items-center gap-1.5 text-xs text-indigo-700 font-semibold">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>上轨拖拽：创建计划内 Plan</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs text-rose-700 font-semibold">
+              <i data-lucide="zap" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>下轨拖拽：记录计划外 Do</span>
+            </div>
+          </div>
+          <div style="width:${timelinePx}px" class="shrink-0 relative flex flex-col select-none">
+            <div class="relative h-11 border-b border-dashed border-slate-200 cursor-crosshair hover:bg-indigo-50/40 transition" data-create-track="plan">
+              <div class="absolute inset-0 flex pointer-events-none">${gridLinesHtml}</div>
+              <div id="create-preview-plan" class="hidden absolute top-1.5 bottom-1.5 rounded-lg bg-indigo-500/25 border-2 border-dashed border-indigo-600 text-indigo-900 text-xs font-semibold px-2 flex items-center pointer-events-none z-10"></div>
+              <div style="left:${DEFAULT_VIEW_START_HOUR * hourPx + 20}px" class="absolute inset-y-0 flex items-center text-[11px] text-indigo-500/80 pointer-events-none">
+                按住拖拽框选「计划内 Plan」时段...
+              </div>
+            </div>
+            <div class="relative h-11 cursor-crosshair hover:bg-rose-50/40 transition" data-create-track="unplanned">
+              <div class="absolute inset-0 flex pointer-events-none">${gridLinesHtml}</div>
+              <div id="create-preview-unplanned" class="hidden absolute top-1.5 bottom-1.5 rounded-lg bg-rose-500/25 border-2 border-dashed border-rose-600 text-rose-900 text-xs font-semibold px-2 flex items-center pointer-events-none z-10"></div>
+              <div style="left:${DEFAULT_VIEW_START_HOUR * hourPx + 20}px" class="absolute inset-y-0 flex items-center text-[11px] text-rose-500/80 pointer-events-none">
+                按住拖拽直接记录「计划外实际 Do」时段（临时插单 / 突发事项）...
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (dayTasks.length === 0) {
+        container.innerHTML = `
+          <div style="width:${totalTablePx}px">
+            <div class="flex border-b border-slate-200 bg-slate-50">
+              <div class="w-72 shrink-0 px-3.5 py-2.5 text-xs font-semibold text-slate-600 border-r border-slate-200 sticky left-0 z-20 bg-slate-50 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)]">任务 / 习惯</div>
+              <div data-pan-header="true" style="width:${timelinePx}px" class="shrink-0 flex cursor-grab active:cursor-grabbing" title="按住左右拖动可平移 24 小时时间轴">${hourColsHtml}</div>
+            </div>
+            ${createRowHtml}
+          </div>
+        `;
+        if (!hasInitializedDayScroll) {
+          scrollToDefaultDayWindow(false);
+        } else {
+          container.scrollLeft = prevScrollLeft;
+        }
+        return;
+      }
+
+      const rowsHtml = dayTasks.map(task => {
+        const isUnplanned = !!task.isUnplanned;
+        const planOffset = !isUnplanned ? Math.max(0, Math.min(TOTAL_DAY_MINS - 15, timeToOffsetMins(task.planStart || '09:00'))) : 0;
+        const planDur = !isUnplanned ? Math.max(15, Math.min(TOTAL_DAY_MINS - planOffset, Number(task.planMinutes) || 30)) : 0;
+        const planLeftPct = (planOffset / TOTAL_DAY_MINS) * 100;
+        const planWidthPct = (planDur / TOTAL_DAY_MINS) * 100;
+        const planEndStr = !isUnplanned ? addMinsToTime(task.planStart || '09:00', planDur) : '';
+
+        const hasActual = task.actualMinutes > 0 && task.actualStart;
+        const actOffset = hasActual ? Math.max(0, Math.min(TOTAL_DAY_MINS - 15, timeToOffsetMins(task.actualStart))) : planOffset;
+        const actDur = hasActual ? Math.max(15, Math.min(TOTAL_DAY_MINS - actOffset, Number(task.actualMinutes))) : 0;
+        const actLeftPct = (actOffset / TOTAL_DAY_MINS) * 100;
+        const actWidthPct = (actDur / TOTAL_DAY_MINS) * 100;
+        const actEndStr = hasActual ? addMinsToTime(task.actualStart, actDur) : '';
+        const isOvertime = !isUnplanned && hasActual && actDur > planDur;
+
+        const statusInfo = STATUS_MAP[task.status] || STATUS_MAP.planned;
+        const catBadge = task.category === 'work'
+          ? '<span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-indigo-50 text-indigo-700">工作</span>'
+          : '<span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-emerald-50 text-emerald-700">习惯</span>';
+        const unplannedBadge = isUnplanned
+          ? '<span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-100 text-rose-700">计划外</span>'
+          : '';
+        const doBarColor = isUnplanned
+          ? 'bg-rose-500 hover:bg-rose-600'
+          : (isOvertime ? 'bg-amber-500 hover:bg-amber-600' : 'bg-emerald-500 hover:bg-emerald-600');
+
+        return `
+          <div class="flex border-b border-slate-100 hover:bg-slate-50/70 transition group">
+            <!-- 左侧任务信息列 -->
+            <div class="w-72 shrink-0 p-3.5 border-r border-slate-200 sticky left-0 z-20 ${isUnplanned ? 'bg-rose-50/30 group-hover:bg-rose-50/60' : 'bg-white group-hover:bg-slate-50'} transition flex flex-col justify-center gap-1.5 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)]">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1 flex-wrap">
+                  ${catBadge}
+                  ${unplannedBadge}
+                  <span class="px-1.5 py-0.5 text-[10px] font-medium rounded ${statusInfo.cls}">${statusInfo.label}</span>
+                </div>
+                <button data-edit-task="${task.id}" class="text-[11px] text-indigo-600 hover:underline font-medium shrink-0">编辑</button>
+              </div>
+              <button data-edit-task="${task.id}" class="text-left text-xs font-semibold text-slate-900 truncate hover:text-indigo-600" title="${escapeHtml(task.title)}">
+                ${escapeHtml(task.title)}
+              </button>
+              <div class="text-[11px] text-slate-400 flex items-center justify-between">
+                <span>${isUnplanned ? '<span class="text-rose-500">无计划（临时插入）</span>' : `P: ${task.planStart}-${planEndStr}`}</span>
+                <span>${hasActual ? `D: ${task.actualStart} (${actDur}m)` : '待记录'}</span>
+              </div>
+            </div>
+
+            <!-- 右侧甘特时间轴双轨 -->
+            <div style="width:${timelinePx}px" class="shrink-0 relative py-3 min-h-[88px]" data-track-id="${task.id}">
+              <div class="absolute inset-0 flex pointer-events-none">${gridLinesHtml}</div>
+
+              <!-- 上轨：Plan 计划条（计划外任务显示无计划标记） -->
+              ${!isUnplanned ? `
+                <div
+                  data-bar-type="plan"
+                  data-task-id="${task.id}"
+                  style="left: ${planLeftPct}%; width: ${planWidthPct}%;"
+                  class="gantt-bar absolute top-2.5 h-7 rounded-lg bg-indigo-500/20 border border-indigo-500 text-indigo-900 text-xs font-medium px-2 flex items-center justify-between cursor-grab active:cursor-grabbing shadow-sm hover:bg-indigo-500/30"
+                  title="计划：${task.planStart} - ${planEndStr}（${planDur}分钟），拖拽可调整时间"
+                >
+                  <span class="truncate pointer-events-none">P ${task.planStart}</span>
+                  <span data-resize="plan" data-task-id="${task.id}" class="gantt-resize-handle w-2 h-full shrink-0 hover:bg-indigo-500/40 rounded-r" title="拖拽调整计划时长"></span>
+                </div>
+              ` : `
+                <div
+                  style="left: ${actLeftPct}%;"
+                  class="absolute top-3 text-[11px] text-rose-400 font-medium pointer-events-none whitespace-nowrap"
+                >
+                  计划外插入（无 Plan）
+                </div>
+              `}
+
+              <!-- 下轨：Do 实际条 -->
+              ${hasActual ? `
+                <div
+                  data-bar-type="actual"
+                  data-task-id="${task.id}"
+                  style="left: ${actLeftPct}%; width: ${actWidthPct}%;"
+                  class="gantt-bar absolute bottom-2.5 h-7 rounded-lg ${doBarColor} text-white text-xs font-medium px-2 flex items-center justify-between cursor-grab active:cursor-grabbing shadow-sm"
+                  title="实际：${task.actualStart} - ${actEndStr}（${actDur}分钟），拖拽可调整"
+                >
+                  <span class="truncate pointer-events-none">${isUnplanned ? '计划外 ' : 'D '}${actDur}m</span>
+                  <span data-resize="actual" data-task-id="${task.id}" class="gantt-resize-handle w-2 h-full shrink-0 hover:bg-white/30 rounded-r" title="拖拽调整实际时长"></span>
+                </div>
+              ` : `
+                <button
+                  data-quick-log="${task.id}"
+                  style="left: ${planLeftPct}%;"
+                  class="absolute bottom-2.5 h-7 px-2.5 rounded-lg border border-dashed border-emerald-400 text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-medium transition"
+                  title="点击快速记录实际执行情况"
+                >
+                  + 记录实际 Do
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div style="width:${totalTablePx}px">
+          <div class="flex border-b border-slate-200 bg-slate-50">
+            <div class="w-72 shrink-0 px-3.5 py-2.5 text-xs font-semibold text-slate-600 border-r border-slate-200 sticky left-0 z-20 bg-slate-50 flex items-center justify-between shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)]">
+              <span>任务 / 习惯</span>
+              <span class="text-[11px] text-slate-400 font-normal">共 ${dayTasks.length} 项</span>
+            </div>
+            <div data-pan-header="true" style="width:${timelinePx}px" class="shrink-0 flex cursor-grab active:cursor-grabbing" title="按住左右拖动可平移 24 小时时间轴">${hourColsHtml}</div>
+          </div>
+          <div>${rowsHtml}${createRowHtml}</div>
+        </div>
+      `;
+      if (!hasInitializedDayScroll) {
+        scrollToDefaultDayWindow(false);
+      } else {
+        container.scrollLeft = prevScrollLeft;
+      }
+    }
+
+    function renderWeekGantt() {
+      const container = document.getElementById('gantt-container');
+      const days = [];
+      for (let i = -6; i <= 0; i++) {
+        days.push(addDays(currentDate, i));
+      }
+
+      const dayHeaders = days.map(d => {
+        const isCur = d === currentDate;
+        return `<div class="flex-1 text-center py-2 text-xs font-semibold border-l border-slate-200 ${isCur ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600'}">${d.slice(5)}</div>`;
+      }).join('');
+
+      const rows = days.map(d => {
+        const dayTasks = state.tasks.filter(t => t.date === d && (currentFilter === 'all' || t.category === currentFilter));
+        const planMins = dayTasks.reduce((s, t) => s + (Number(t.planMinutes) || 0), 0);
+        const actualMins = dayTasks.reduce((s, t) => s + (Number(t.actualMinutes) || 0), 0);
+        const doneCount = dayTasks.filter(t => t.status === 'done').length;
+
+        const barHtml = dayTasks.map(t => {
+          const isDone = t.status === 'done';
+          return `
+            <button data-jump-date="${d}" class="w-full text-left px-2 py-1 rounded-md text-[11px] truncate mb-1 transition ${isDone ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-indigo-100 text-indigo-800 hover:bg-indigo-200'}" title="${escapeHtml(t.title)}">
+              ${isDone ? '✓ ' : '• '}${escapeHtml(t.title)}
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="flex border-b border-slate-100 hover:bg-slate-50/60">
+            <div class="w-44 shrink-0 p-2.5 border-r border-slate-200 flex flex-col justify-center">
+              <button data-jump-date="${d}" class="text-left text-xs font-bold ${d === currentDate ? 'text-indigo-600' : 'text-slate-800'} hover:underline">${d}</button>
+              <div class="text-[11px] text-slate-500 mt-0.5">完成 ${doneCount}/${dayTasks.length} · P:${(planMins/60).toFixed(1)}h / D:${(actualMins/60).toFixed(1)}h</div>
+            </div>
+            <div class="flex-1 grid grid-cols-7">
+              ${days.map(colDate => `
+                <div class="p-1.5 border-l border-slate-100 ${colDate === d ? 'bg-slate-50/70' : ''}">
+                  ${colDate === d ? (barHtml || '<span class="text-[10px] text-slate-300">无任务</span>') : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="min-w-[820px] border border-slate-200 rounded-xl overflow-hidden">
+          <div class="flex border-b border-slate-200 bg-slate-50">
+            <div class="w-44 shrink-0 px-3 py-2 text-xs font-semibold text-slate-600">日期概览（点击跳转）</div>
+            <div class="flex-1 flex">${dayHeaders}</div>
+          </div>
+          <div>${rows}</div>
+        </div>
+      `;
+    }
+
+    function renderGantt() {
+      if (ganttMode === 'day') {
+        renderDayGantt();
+      } else {
+        renderWeekGantt();
+      }
+    }
+
+    function renderHabits() {
+      const days = [];
+      for (let i = -6; i <= 0; i++) {
+        days.push(addDays(currentDate, i));
+      }
+
+      const container = document.getElementById('habit-table-container');
+      if (state.habits.length === 0) {
+        container.innerHTML = '<div class="py-8 text-center text-sm text-slate-400">暂无习惯项，请在上方添加。</div>';
+        return;
+      }
+
+      const headerCols = days.map(d => {
+        const short = d.slice(5);
+        const isCur = d === currentDate;
+        return `<th class="py-2 px-2 text-center text-xs font-medium ${isCur ? 'text-indigo-600 font-bold' : 'text-slate-500'}">${short}</th>`;
+      }).join('');
+
+      const rows = state.habits.map(habit => {
+        let streak = 0;
+        for (let i = 0; i >= -30; i--) {
+          const checkD = addDays(currentDate, i);
+          if (habit.logs && habit.logs[checkD] && habit.logs[checkD].done) {
+            streak++;
+          } else if (i === 0) {
+            continue;
+          } else {
+            break;
+          }
+        }
+
+        const cells = days.map(d => {
+          const log = (habit.logs && habit.logs[d]) || { done: false, actualMinutes: 0 };
+          return `
+            <td class="py-2.5 px-2 text-center">
+              <button data-habit-toggle="${habit.id}" data-habit-date="${d}" class="w-8 h-8 rounded-lg inline-flex items-center justify-center transition ${log.done ? 'bg-emerald-500 text-white shadow-sm hover:bg-emerald-600' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}" title="${d}">
+                ${log.done ? '<i data-lucide="check" class="w-4 h-4"></i>' : '<span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>'}
+              </button>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr class="border-t border-slate-100 hover:bg-slate-50/60">
+            <td class="py-3 pr-4">
+              <div class="text-sm font-semibold text-slate-800">${escapeHtml(habit.name)}</div>
+              <div class="text-xs text-slate-400">每日目标 ${habit.targetMinutes} 分钟</div>
+            </td>
+            ${cells}
+            <td class="py-3 px-3 text-center">
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">${streak} 天</span>
+            </td>
+            <td class="py-3 pl-2 text-right">
+              <button data-delete-habit="${habit.id}" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition" title="删除习惯">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <table class="w-full min-w-[600px] text-left border-collapse">
+          <thead>
+            <tr class="text-xs text-slate-500 border-b border-slate-200">
+              <th class="py-2 pr-4 font-semibold">习惯项目</th>
+              ${headerCols}
+              <th class="py-2 px-3 text-center font-semibold">连续</th>
+              <th class="py-2 pl-2 text-right font-semibold">操作</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+      lucide.createIcons();
+    }
+
+    function renderReviewAndChart() {
+      document.getElementById('review-date-label').textContent = currentDate;
+      const rev = (state.reviews && state.reviews[currentDate]) || { wins: '', blockers: '', actNext: '' };
+      document.getElementById('review-wins').value = rev.wins || '';
+      document.getElementById('review-blockers').value = rev.blockers || '';
+      document.getElementById('review-act').value = rev.actNext || '';
+
+      const labels = [];
+      const planHours = [];
+      const actualHours = [];
+      for (let i = -6; i <= 0; i++) {
+        const d = addDays(currentDate, i);
+        labels.push(d.slice(5));
+        const dayTasks = state.tasks.filter(t => t.date === d);
+        const p = dayTasks.reduce((s, t) => s + (Number(t.planMinutes) || 0), 0) / 60;
+        const a = dayTasks.reduce((s, t) => s + (Number(t.actualMinutes) || 0), 0) / 60;
+        planHours.push(Number(p.toFixed(2)));
+        actualHours.push(Number(a.toFixed(2)));
+      }
+
+      const ctx = document.getElementById('pdca-chart').getContext('2d');
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '计划耗时 (小时)',
+              data: planHours,
+              backgroundColor: 'rgba(99, 102, 241, 0.75)',
+              borderRadius: 6
+            },
+            {
+              label: '实际耗时 (小时)',
+              data: actualHours,
+              backgroundColor: 'rgba(16, 185, 129, 0.75)',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          },
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 12 } } }
+          }
+        }
+      });
+    }
+
+    function syncModalUnplannedUI() {
+      const isUnplanned = document.getElementById('edit-task-unplanned').checked;
+      const planSec = document.getElementById('edit-plan-section');
+      planSec.classList.toggle('opacity-40', isUnplanned);
+      planSec.classList.toggle('pointer-events-none', isUnplanned);
+    }
+
+    function openCreateModal(startTime, minutes, isUnplanned = false) {
+      document.getElementById('edit-task-id').value = '';
+      document.getElementById('edit-task-title').value = '';
+      document.getElementById('edit-task-category').value = 'work';
+      document.getElementById('edit-task-unplanned').checked = isUnplanned;
+      document.getElementById('edit-task-status').value = isUnplanned ? 'done' : 'planned';
+      document.getElementById('edit-plan-start').value = isUnplanned ? '' : (startTime || '09:00');
+      document.getElementById('edit-plan-minutes').value = isUnplanned ? 0 : (minutes || 45);
+      document.getElementById('edit-plan-note').value = '';
+      document.getElementById('edit-actual-start').value = isUnplanned ? (startTime || '09:00') : '';
+      document.getElementById('edit-actual-minutes').value = isUnplanned ? (minutes || 45) : 0;
+      document.getElementById('edit-actual-note').value = '';
+      document.getElementById('edit-check-reason').value = '';
+      document.getElementById('modal-delete-task-btn').classList.add('hidden');
+      syncModalUnplannedUI();
+
+      const modal = document.getElementById('task-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+      setTimeout(() => document.getElementById('edit-task-title').focus(), 50);
+    }
+
+    function openTaskModal(taskId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      document.getElementById('edit-task-id').value = task.id;
+      document.getElementById('edit-task-title').value = task.title;
+      document.getElementById('edit-task-category').value = task.category;
+      document.getElementById('edit-task-unplanned').checked = !!task.isUnplanned;
+      document.getElementById('edit-task-status').value = task.status;
+      document.getElementById('edit-plan-start').value = task.planStart || '09:00';
+      document.getElementById('edit-plan-minutes').value = task.planMinutes || 0;
+      document.getElementById('edit-plan-note').value = task.planNote || '';
+      document.getElementById('edit-actual-start').value = task.actualStart || task.planStart || '09:00';
+      document.getElementById('edit-actual-minutes').value = task.actualMinutes || 0;
+      document.getElementById('edit-actual-note').value = task.actualNote || '';
+      document.getElementById('edit-check-reason').value = task.checkReason || '';
+      document.getElementById('modal-delete-task-btn').classList.remove('hidden');
+      syncModalUnplannedUI();
+
+      const modal = document.getElementById('task-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeTaskModal() {
+      const modal = document.getElementById('task-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderAll() {
+      document.getElementById('date-picker').value = currentDate;
+      renderKPIs();
+      renderGantt();
+      renderHabits();
+      if (currentTab === 'review') {
+        renderReviewAndChart();
+      }
+      lucide.createIcons();
+    }
+
+    // 甘特图拖拽移动与缩放交互
+    const ganttContainer = document.getElementById('gantt-container');
+
+    function updateCreatePreview(startOff, dur, trackType) {
+      const previewId = trackType === 'unplanned' ? 'create-preview-unplanned' : 'create-preview-plan';
+      const preview = document.getElementById(previewId);
+      if (!preview) return;
+      const startTime = offsetMinsToTime(startOff);
+      const endTime = addMinsToTime(startTime, dur);
+      preview.style.left = `${(startOff / TOTAL_DAY_MINS) * 100}%`;
+      preview.style.width = `${(dur / TOTAL_DAY_MINS) * 100}%`;
+      preview.textContent = `${trackType === 'unplanned' ? '计划外 ' : 'Plan '}${startTime}-${endTime} (${dur}m)`;
+      preview.classList.remove('hidden');
+    }
+
+    function startDrag(clientX, target) {
+      const panHeader = target.closest('[data-pan-header="true"]');
+      if (panHeader) {
+        dragContext = {
+          mode: 'pan',
+          startX: clientX,
+          origScrollLeft: ganttContainer.scrollLeft,
+          moved: false
+        };
+        return;
+      }
+
+      const createTrack = target.closest('[data-create-track]');
+      if (createTrack) {
+        const trackType = createTrack.dataset.createTrack; // 'plan' | 'unplanned'
+        const rect = createTrack.getBoundingClientRect();
+        const rawOffset = ((clientX - rect.left) / rect.width) * TOTAL_DAY_MINS;
+        const snapped = Math.max(0, Math.min(TOTAL_DAY_MINS - 15, Math.round(rawOffset / 15) * 15));
+        dragContext = {
+          mode: 'create',
+          trackType,
+          trackLeft: rect.left,
+          trackWidth: rect.width,
+          anchorOffset: snapped,
+          currentOffset: snapped + 45,
+          moved: false
+        };
+        updateCreatePreview(snapped, 45, trackType);
+        return;
+      }
+
+      const resizeHandle = target.closest('[data-resize]');
+      const bar = target.closest('[data-bar-type]');
+      if (!bar && !resizeHandle) return;
+
+      const mode = resizeHandle ? 'resize' : 'move';
+      const barType = resizeHandle ? resizeHandle.dataset.resize : bar.dataset.barType;
+      const taskId = (resizeHandle || bar).dataset.taskId;
+      const track = ganttContainer.querySelector(`[data-track-id="${taskId}"]`);
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!track || !task) return;
+
+      const trackWidth = track.getBoundingClientRect().width;
+      const startTime = barType === 'plan' ? (task.planStart || '09:00') : (task.actualStart || task.planStart || '09:00');
+      const duration = barType === 'plan' ? (Number(task.planMinutes) || 30) : (Number(task.actualMinutes) || 30);
+
+      dragContext = {
+        mode,
+        barType,
+        taskId,
+        startX: clientX,
+        moved: false,
+        trackWidth,
+        origOffset: timeToOffsetMins(startTime),
+        origDuration: duration
+      };
+    }
+
+    function onDragMove(clientX) {
+      if (!dragContext) return;
+      if (dragContext.mode === 'pan') {
+        const dx = clientX - dragContext.startX;
+        if (Math.abs(dx) > 2) dragContext.moved = true;
+        ganttContainer.scrollLeft = dragContext.origScrollLeft - dx;
+        return;
+      }
+      if (dragContext.mode === 'create') {
+        dragContext.moved = true;
+        const rawOffset = ((clientX - dragContext.trackLeft) / dragContext.trackWidth) * TOTAL_DAY_MINS;
+        const snapped = Math.max(0, Math.min(TOTAL_DAY_MINS, Math.round(rawOffset / 15) * 15));
+        dragContext.currentOffset = snapped;
+        const startOff = Math.min(dragContext.anchorOffset, snapped);
+        const endOff = Math.max(dragContext.anchorOffset, snapped);
+        const dur = Math.max(15, endOff - startOff);
+        updateCreatePreview(startOff, dur, dragContext.trackType);
+        return;
+      }
+      const dx = clientX - dragContext.startX;
+      if (Math.abs(dx) > 4) dragContext.moved = true;
+      if (!dragContext.moved) return;
+
+      const deltaMins = Math.round(((dx / dragContext.trackWidth) * TOTAL_DAY_MINS) / 15) * 15;
+      const task = state.tasks.find(t => t.id === dragContext.taskId);
+      if (!task) return;
+
+      if (dragContext.mode === 'move') {
+        const newOffset = Math.max(0, Math.min(TOTAL_DAY_MINS - dragContext.origDuration, dragContext.origOffset + deltaMins));
+        const newTime = offsetMinsToTime(newOffset);
+        if (dragContext.barType === 'plan') {
+          task.planStart = newTime;
+        } else {
+          task.actualStart = newTime;
+        }
+      } else {
+        const newDur = Math.max(15, Math.min(TOTAL_DAY_MINS - dragContext.origOffset, dragContext.origDuration + deltaMins));
+        if (dragContext.barType === 'plan') {
+          task.planMinutes = newDur;
+        } else {
+          task.actualMinutes = newDur;
+        }
+      }
+      renderGantt();
+      renderKPIs();
+    }
+
+    function endDrag() {
+      if (!dragContext) return;
+      if (dragContext.mode === 'pan') {
+        dragContext = null;
+        return;
+      }
+      if (dragContext.mode === 'create') {
+        const ctx = dragContext;
+        dragContext = null;
+        const p1 = document.getElementById('create-preview-plan');
+        const p2 = document.getElementById('create-preview-unplanned');
+        if (p1) p1.classList.add('hidden');
+        if (p2) p2.classList.add('hidden');
+        const startOff = ctx.moved ? Math.min(ctx.anchorOffset, ctx.currentOffset) : ctx.anchorOffset;
+        const endOff = ctx.moved ? Math.max(ctx.anchorOffset, ctx.currentOffset) : ctx.anchorOffset + 45;
+        const dur = Math.max(15, endOff - startOff);
+        openCreateModal(offsetMinsToTime(startOff), dur, ctx.trackType === 'unplanned');
+        return;
+      }
+      const wasMoved = dragContext.moved;
+      const taskId = dragContext.taskId;
+      dragContext = null;
+      if (wasMoved) {
+        saveState();
+        showToast('已更新甘特图时段');
+      } else {
+        openTaskModal(taskId);
+      }
+    }
+
+    ganttContainer.addEventListener('mousedown', e => startDrag(e.clientX, e.target));
+    window.addEventListener('mousemove', e => onDragMove(e.clientX));
+    window.addEventListener('mouseup', () => endDrag());
+
+    ganttContainer.addEventListener('touchstart', e => {
+      if (e.touches[0]) startDrag(e.touches[0].clientX, e.target);
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (dragContext && e.touches[0]) onDragMove(e.touches[0].clientX);
+    }, { passive: true });
+    window.addEventListener('touchend', () => endDrag());
+
+    // 甘特图点击事件（编辑按钮 / 快速记录 / 周视图日期跳转）
+    ganttContainer.addEventListener('click', e => {
+      const editBtn = e.target.closest('[data-edit-task]');
+      if (editBtn) {
+        openTaskModal(editBtn.dataset.editTask);
+        return;
+      }
+      const quickBtn = e.target.closest('[data-quick-log]');
+      if (quickBtn) {
+        const task = state.tasks.find(t => t.id === quickBtn.dataset.quickLog);
+        if (task) {
+          task.actualStart = task.planStart || '09:00';
+          task.actualMinutes = task.planMinutes || 30;
+          task.status = 'done';
+          saveState();
+          renderAll();
+          showToast('已记录实际执行（可拖拽绿色条微调或点击编辑）');
+        }
+        return;
+      }
+      const jumpBtn = e.target.closest('[data-jump-date]');
+      if (jumpBtn) {
+        currentDate = jumpBtn.dataset.jumpDate;
+        ganttMode = 'day';
+        updateGanttModeBtns();
+        renderAll();
+      }
+    });
+
+    function updateGanttModeBtns() {
+      const dayBtn = document.getElementById('gantt-mode-day');
+      const weekBtn = document.getElementById('gantt-mode-week');
+      if (ganttMode === 'day') {
+        dayBtn.className = 'gantt-mode-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 font-semibold shadow-sm transition';
+        weekBtn.className = 'gantt-mode-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 font-medium transition';
+      } else {
+        weekBtn.className = 'gantt-mode-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 font-semibold shadow-sm transition';
+        dayBtn.className = 'gantt-mode-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 font-medium transition';
+      }
+    }
+
+    document.getElementById('scroll-default-window-btn').addEventListener('click', () => {
+      if (ganttMode !== 'day') {
+        ganttMode = 'day';
+        updateGanttModeBtns();
+        hasInitializedDayScroll = false;
+        renderGantt();
+      } else {
+        scrollToDefaultDayWindow(true);
+      }
+    });
+
+    document.getElementById('gantt-mode-day').addEventListener('click', () => {
+      ganttMode = 'day';
+      hasInitializedDayScroll = false;
+      updateGanttModeBtns();
+      renderGantt();
+    });
+    document.getElementById('gantt-mode-week').addEventListener('click', () => {
+      ganttMode = 'week';
+      updateGanttModeBtns();
+      renderGantt();
+    });
+
+    // 任务详情弹窗表单事件
+    document.getElementById('close-task-modal-btn').addEventListener('click', closeTaskModal);
+    document.getElementById('modal-cancel-btn').addEventListener('click', closeTaskModal);
+    document.getElementById('sync-plan-to-do-btn').addEventListener('click', () => {
+      document.getElementById('edit-actual-start').value = document.getElementById('edit-plan-start').value;
+      document.getElementById('edit-actual-minutes').value = document.getElementById('edit-plan-minutes').value;
+    });
+    document.getElementById('edit-task-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('edit-task-id').value;
+      let task = id ? state.tasks.find(t => t.id === id) : null;
+      const isNew = !task;
+      if (isNew) {
+        task = { id: 't_' + Date.now(), date: currentDate };
+        state.tasks.push(task);
+      }
+
+      const isUnplanned = document.getElementById('edit-task-unplanned').checked;
+      task.isUnplanned = isUnplanned;
+      task.title = document.getElementById('edit-task-title').value.trim();
+      task.category = document.getElementById('edit-task-category').value;
+      task.status = document.getElementById('edit-task-status').value;
+      if (isUnplanned) {
+        task.planStart = '';
+        task.planMinutes = 0;
+        task.planNote = '';
+        task.actualStart = document.getElementById('edit-actual-start').value || '09:00';
+        task.actualMinutes = Math.max(15, Number(document.getElementById('edit-actual-minutes').value) || 30);
+      } else {
+        task.planStart = document.getElementById('edit-plan-start').value || '09:00';
+        task.planMinutes = Math.max(15, Number(document.getElementById('edit-plan-minutes').value) || 30);
+        task.planNote = document.getElementById('edit-plan-note').value.trim();
+        task.actualStart = document.getElementById('edit-actual-start').value;
+        task.actualMinutes = Math.max(0, Number(document.getElementById('edit-actual-minutes').value) || 0);
+      }
+      task.actualNote = document.getElementById('edit-actual-note').value.trim();
+      task.checkReason = document.getElementById('edit-check-reason').value.trim();
+
+      saveState();
+      closeTaskModal();
+      renderAll();
+      showToast('已保存任务详情');
+    });
+    document.getElementById('modal-delete-task-btn').addEventListener('click', () => {
+      const id = document.getElementById('edit-task-id').value;
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveState();
+      closeTaskModal();
+      renderAll();
+      showToast('已删除该计划项');
+    });
+
+    // 标签页切换
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('active', 'bg-slate-900', 'text-white');
+          b.classList.add('text-slate-600');
+        });
+        btn.classList.add('active');
+        btn.classList.remove('text-slate-600');
+
+        document.getElementById('view-daily').classList.toggle('hidden', currentTab !== 'daily');
+        document.getElementById('view-overview').classList.toggle('hidden', currentTab !== 'overview');
+        document.getElementById('view-habits').classList.toggle('hidden', currentTab !== 'habits');
+        document.getElementById('view-review').classList.toggle('hidden', currentTab !== 'review');
+
+        if (currentTab === 'review') {
+          renderReviewAndChart();
+        }
+      });
+    });
+
+    // 日期控制
+    document.getElementById('date-picker').addEventListener('change', e => {
+      if (e.target.value) {
+        currentDate = e.target.value;
+        renderAll();
+      }
+    });
+    document.getElementById('prev-day-btn').addEventListener('click', () => {
+      currentDate = addDays(currentDate, -1);
+      renderAll();
+    });
+    document.getElementById('next-day-btn').addEventListener('click', () => {
+      currentDate = addDays(currentDate, 1);
+      renderAll();
+    });
+    document.getElementById('today-btn').addEventListener('click', () => {
+      currentDate = getTodayStr();
+      renderAll();
+    });
+
+    // 过滤按钮
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.className = 'filter-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100';
+        });
+        btn.className = 'filter-btn px-2.5 py-1 rounded-lg bg-slate-900 text-white';
+        renderGantt();
+      });
+    });
+
+    // 弹窗内计划外复选框联动
+    document.getElementById('edit-task-unplanned').addEventListener('change', syncModalUnplannedUI);
+
+    // 顶部新增表单切换：计划内 Plan vs 计划外 Do
+    function updateAddFormModeUI() {
+      const planBtn = document.getElementById('add-mode-plan');
+      const unpBtn = document.getElementById('add-mode-unplanned');
+      const heading = document.getElementById('add-form-heading');
+      const noteInput = document.getElementById('new-task-note');
+      const submitBtn = document.getElementById('add-task-submit-btn');
+      if (addFormMode === 'plan') {
+        planBtn.className = 'px-2.5 py-1 rounded-md bg-indigo-600 text-white font-semibold transition';
+        unpBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 font-medium transition';
+        heading.textContent = '排期新增任务或习惯';
+        noteInput.placeholder = '预期产出（可选）';
+        submitBtn.className = 'w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm';
+      } else {
+        unpBtn.className = 'px-2.5 py-1 rounded-md bg-rose-600 text-white font-semibold transition';
+        planBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 font-medium transition';
+        heading.textContent = '直接记录计划外实际事项（临时插单 / 突发工作）';
+        noteInput.placeholder = '实际结果/原因';
+        submitBtn.className = 'w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm';
+      }
+    }
+    function closeAddTaskCard() {
+      const card = document.getElementById('add-task-card');
+      if (card) card.classList.add('hidden');
+    }
+
+    document.getElementById('toggle-add-card-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      const card = document.getElementById('add-task-card');
+      const willOpen = card.classList.contains('hidden');
+      card.classList.toggle('hidden');
+      if (willOpen) {
+        lucide.createIcons();
+        setTimeout(() => document.getElementById('new-task-title').focus(), 40);
+      }
+    });
+
+    document.getElementById('close-add-card-btn').addEventListener('click', closeAddTaskCard);
+
+    document.addEventListener('click', e => {
+      const anchor = document.getElementById('add-card-anchor');
+      const card = document.getElementById('add-task-card');
+      if (anchor && card && !card.classList.contains('hidden') && !anchor.contains(e.target)) {
+        closeAddTaskCard();
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeAddTaskCard();
+      }
+    });
+
+    document.getElementById('add-mode-plan').addEventListener('click', () => {
+      addFormMode = 'plan';
+      updateAddFormModeUI();
+    });
+    document.getElementById('add-mode-unplanned').addEventListener('click', () => {
+      addFormMode = 'unplanned';
+      updateAddFormModeUI();
+    });
+
+    // 添加计划内 / 计划外任务
+    document.getElementById('add-task-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const title = document.getElementById('new-task-title').value.trim();
+      const category = document.getElementById('new-task-category').value;
+      const startTime = document.getElementById('new-task-start').value || '14:00';
+      const minutes = Number(document.getElementById('new-task-minutes').value) || 45;
+      const note = document.getElementById('new-task-note').value.trim();
+      if (!title) return;
+
+      if (addFormMode === 'unplanned') {
+        state.tasks.push({
+          id: 't_' + Date.now(),
+          date: currentDate,
+          category,
+          isUnplanned: true,
+          title,
+          planStart: '',
+          planMinutes: 0,
+          actualStart: startTime,
+          actualMinutes: minutes,
+          status: 'done',
+          planNote: '',
+          actualNote: note,
+          checkReason: ''
+        });
+        showToast('已记录到甘特图「计划外 Do」轨道');
+      } else {
+        state.tasks.push({
+          id: 't_' + Date.now(),
+          date: currentDate,
+          category,
+          isUnplanned: false,
+          title,
+          planStart: startTime,
+          planMinutes: minutes,
+          actualStart: '',
+          actualMinutes: 0,
+          status: 'planned',
+          planNote: note,
+          actualNote: '',
+          checkReason: ''
+        });
+        showToast('已添加到甘特图 Plan 轨道');
+      }
+      saveState();
+      document.getElementById('new-task-title').value = '';
+      document.getElementById('new-task-note').value = '';
+      closeAddTaskCard();
+      renderAll();
+    });
+
+    // 未完成顺延明日
+    document.getElementById('defer-unfinished-btn').addEventListener('click', () => {
+      const tomorrow = addDays(currentDate, 1);
+      const unfinished = state.tasks.filter(t => t.date === currentDate && (t.status === 'planned' || t.status === 'in_progress'));
+      if (unfinished.length === 0) {
+        showToast('今日没有需要顺延的未完成任务');
+        return;
+      }
+      unfinished.forEach(t => {
+        t.status = 'deferred';
+        state.tasks.push({
+          id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date: tomorrow,
+          category: t.category,
+          title: t.title,
+          planStart: t.planStart || '09:30',
+          planMinutes: t.planMinutes,
+          actualStart: '',
+          actualMinutes: 0,
+          status: 'planned',
+          planNote: t.planNote ? `[顺延自 ${currentDate}] ${t.planNote}` : `顺延自 ${currentDate}`,
+          actualNote: '',
+          checkReason: ''
+        });
+      });
+      saveState();
+      renderAll();
+      showToast(`已将 ${unfinished.length} 项任务顺延至 ${tomorrow}`);
+    });
+
+    // 新增习惯 & 习惯打卡
+    document.getElementById('add-habit-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('new-habit-name').value.trim();
+      const targetMinutes = Number(document.getElementById('new-habit-minutes').value) || 20;
+      if (!name) return;
+      state.habits.push({
+        id: 'h_' + Date.now(),
+        name,
+        targetMinutes,
+        logs: {}
+      });
+      saveState();
+      document.getElementById('new-habit-name').value = '';
+      renderAll();
+      showToast('已添加新习惯');
+    });
+
+    document.getElementById('habit-table-container').addEventListener('click', e => {
+      const toggleBtn = e.target.closest('[data-habit-toggle]');
+      if (toggleBtn) {
+        const habit = state.habits.find(h => h.id === toggleBtn.dataset.habitToggle);
+        const date = toggleBtn.dataset.habitDate;
+        if (habit) {
+          if (!habit.logs) habit.logs = {};
+          const prev = habit.logs[date] && habit.logs[date].done;
+          habit.logs[date] = {
+            done: !prev,
+            actualMinutes: !prev ? habit.targetMinutes : 0
+          };
+          saveState();
+          renderAll();
+        }
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-delete-habit]');
+      if (delBtn) {
+        state.habits = state.habits.filter(h => h.id !== delBtn.dataset.deleteHabit);
+        saveState();
+        renderAll();
+        showToast('已删除习惯项');
+      }
+    });
+
+    // 保存当日 Check & Act 复盘
+    document.getElementById('save-review-btn').addEventListener('click', () => {
+      if (!state.reviews) state.reviews = {};
+      state.reviews[currentDate] = {
+        wins: document.getElementById('review-wins').value.trim(),
+        blockers: document.getElementById('review-blockers').value.trim(),
+        actNext: document.getElementById('review-act').value.trim()
+      };
+      saveState();
+      showToast(`已保存 ${currentDate} 的复盘记录`);
+    });
+
+    // 生成 Markdown 复盘报告
+    document.getElementById('open-report-btn').addEventListener('click', () => {
+      const dayTasks = state.tasks.filter(t => t.date === currentDate);
+      const rev = (state.reviews && state.reviews[currentDate]) || {};
+      const lines = [
+        `# 个人 PDCA 工作与习惯总结（${currentDate}）`,
+        '',
+        '## 1. 计划内执行（Plan vs Do）',
+        ...dayTasks.filter(t => !t.isUnplanned).map(t => {
+          const st = (STATUS_MAP[t.status] || STATUS_MAP.planned).label;
+          return `- [${t.status === 'done' ? 'x' : ' '}] **${t.title}**（${st}）｜计划 ${t.planStart || '--'} (${t.planMinutes}m) / 实际 ${t.actualStart || '--'} (${t.actualMinutes || 0}m)${t.actualNote ? `｜记录：${t.actualNote}` : ''}${t.checkReason ? `｜偏差原因：${t.checkReason}` : ''}`;
+        }),
+        '',
+        '## 2. 计划外插入事项（Unplanned Do）',
+        ...(dayTasks.filter(t => t.isUnplanned).length > 0
+          ? dayTasks.filter(t => t.isUnplanned).map(t => `- [x] **${t.title}**｜实际 ${t.actualStart || '--'} (${t.actualMinutes || 0}m)${t.actualNote ? `｜记录：${t.actualNote}` : ''}${t.checkReason ? `｜影响说明：${t.checkReason}` : ''}`)
+          : ['- 无计划外插入事项']),
+        '',
+        '## 2. 习惯打卡情况',
+        ...state.habits.map(h => {
+          const done = h.logs && h.logs[currentDate] && h.logs[currentDate].done;
+          return `- [${done ? 'x' : ' '}] ${h.name}（目标 ${h.targetMinutes}m）`;
+        }),
+        '',
+        '## 3. Check & Act（复盘与改进）',
+        `- **关键成果**：${rev.wins || '（待补充）'}`,
+        `- **卡点与偏差**：${rev.blockers || '（待补充）'}`,
+        `- **下一步改进**：${rev.actNext || '（待补充）'}`
+      ];
+      document.getElementById('report-content').value = lines.join('\n');
+      const modal = document.getElementById('report-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+
+    document.getElementById('close-report-btn').addEventListener('click', () => {
+      const modal = document.getElementById('report-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('copy-report-btn').addEventListener('click', () => {
+      const ta = document.getElementById('report-content');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(() => showToast('Markdown 报告已复制')).catch(() => {
+          ta.select();
+          document.execCommand('copy');
+          showToast('Markdown 报告已复制');
+        });
+      } else {
+        ta.select();
+        document.execCommand('copy');
+        showToast('Markdown 报告已复制');
+      }
+    });
+
+    // 导出 / 导入 / 重置数据
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pdca_backup_${currentDate}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已导出 JSON 备份文件');
+    });
+
+    document.getElementById('import-json-input').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.habits)) {
+            state = parsed;
+            saveState();
+            renderAll();
+            showToast('数据导入成功');
+          } else {
+            showToast('JSON 格式不符合 PDCA 数据结构');
+          }
+        } catch (err) {
+          showToast('解析 JSON 文件失败');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('reset-demo-btn').addEventListener('click', () => {
+      state = buildSeedData();
+      saveState();
+      renderAll();
+      showToast('已恢复默认示例数据');
+    });
+
+    // 初始化渲染
+    renderAll();
+  </script>
+</body>
+</html>
