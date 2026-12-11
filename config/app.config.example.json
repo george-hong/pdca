@@ -1,0 +1,22 @@
+{
+  "database": {
+    "host": "127.0.0.1",
+    "port": 5432,
+    "database": "pdca",
+    "user": "postgres",
+    "password": "your_pg_password",
+    "ssl": false,
+    "maxConnections": 10
+  },
+  "auth": {
+    "jwtSecret": "replace-with-a-long-random-secret-key",
+    "sessionDays": 30,
+    "cookieSecure": false,
+    "accounts": [
+      {
+        "username": "admin",
+        "password": "your_login_password"
+      }
+    ]
+  }
+}

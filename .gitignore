@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# next.js & standalone build artifacts
+.next/
+out/
+dist-standalone/
+
+# runtime sensitive configuration
+config/app.config.json
+
+# local env files
+.env*.local
+
+# typescript & misc
+*.tsbuildinfo
+.DS_Store
+
+# sdd workspace artifacts
+.superpowers/
