@@ -26,6 +26,18 @@ describe('PostgreSQL init.sql and Drizzle schema alignment', () => {
     expect(sql).toContain('COMMENT ON COLUMN tasks.is_unplanned')
   })
 
+  it('declares SET client_encoding = UTF8 in pure ASCII before BEGIN and before any non-ASCII bytes for Windows CP936 psql compatibility', () => {
+    const sql = readFileSync(join(process.cwd(), 'sql/init.sql'), 'utf-8')
+    expect(sql.startsWith('\uFEFF')).toBe(false)
+    const encodingStmt = "SET client_encoding = 'UTF8';"
+    const encodingIdx = sql.indexOf(encodingStmt)
+    const beginIdx = sql.indexOf('BEGIN;')
+    expect(encodingIdx).toBeGreaterThanOrEqual(0)
+    expect(beginIdx).toBeGreaterThan(encodingIdx)
+    const prefixBeforeEncoding = sql.slice(0, encodingIdx + encodingStmt.length)
+    expect(/^[\x00-\x7F]+$/.test(prefixBeforeEncoding)).toBe(true)
+  })
+
   it('aligns Drizzle table columns with sql/init.sql', () => {
     expect(Object.keys(getTableColumns(tasksTable))).toEqual(
       expect.arrayContaining([

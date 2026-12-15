@@ -1,8 +1,10 @@
 -- ============================================================================
--- 个人 PDCA 习惯追踪与工作总结工作台 — PostgreSQL 幂等初始化脚本
--- 兼容版本：PostgreSQL 12 ~ 17
--- 执行方式：psql -U postgres -d pdca -f sql/init.sql
+-- Personal PDCA Workspace - PostgreSQL Idempotent Initialization Script
+-- Compatible with PostgreSQL 12 ~ 17
+-- Usage: psql -h 127.0.0.1 -U postgres -d pdca -f sql/init.sql
 -- ============================================================================
+
+SET client_encoding = 'UTF8';
 
 BEGIN;
 
