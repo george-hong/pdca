@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "pack": "npm run build && node scripts/pack-standalone.mjs",
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
