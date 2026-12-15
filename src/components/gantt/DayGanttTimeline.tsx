@@ -27,6 +27,7 @@ import {
   addMinsToTime,
   clampMovedStart,
   clampResizedDuration,
+  offsetMinsToTime,
   timeToOffsetMins,
 } from '@/lib/date'
 import type { PdcaTask } from '@/types/pdca'
@@ -73,6 +74,7 @@ type DragContext =
       startX: number
       moved: boolean
       trackWidth: number
+      origStartTime: string
       origOffset: number
       origDuration: number
       lastAppliedKey: string
@@ -291,19 +293,44 @@ export function DayGanttTimeline({
       }
       handlePointerEnd()
     }
+    const onTouchCancel = () => {
+      const ctx = dragRef.current
+      if (!ctx) {
+        return
+      }
+      dragRef.current = null
+      lastTouchEndTsRef.current = Date.now()
+
+      if (ctx.mode === 'create') {
+        setCreatePreview(null)
+        return
+      }
+
+      if ((ctx.mode === 'move' || ctx.mode === 'resize') && ctx.latestPatch !== null) {
+        const restorePatch: TaskPatchPayload =
+          ctx.mode === 'move'
+            ? ctx.barType === 'plan'
+              ? { planStart: ctx.origStartTime }
+              : { actualStart: ctx.origStartTime }
+            : ctx.barType === 'plan'
+              ? { planMinutes: ctx.origDuration }
+              : { actualMinutes: ctx.origDuration }
+        callbacksRef.current.onOptimisticTaskPatch(ctx.taskId, restorePatch)
+      }
+    }
 
     window.addEventListener('mousemove', onMouseMove)
     window.addEventListener('mouseup', onMouseUp)
     window.addEventListener('touchmove', onTouchMove, { passive: true })
     window.addEventListener('touchend', onTouchEnd)
-    window.addEventListener('touchcancel', onTouchEnd)
+    window.addEventListener('touchcancel', onTouchCancel)
 
     return () => {
       window.removeEventListener('mousemove', onMouseMove)
       window.removeEventListener('mouseup', onMouseUp)
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('touchend', onTouchEnd)
-      window.removeEventListener('touchcancel', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchCancel)
     }
   }, [containerRef])
 
@@ -373,6 +400,8 @@ export function DayGanttTimeline({
         ? Number(task.planMinutes) || 30
         : Number(task.actualMinutes) || 30
 
+    const origOffset = timeToOffsetMins(startTime)
+
     dragRef.current = {
       mode,
       barType,
@@ -380,9 +409,11 @@ export function DayGanttTimeline({
       startX: clientX,
       moved: false,
       trackWidth: timelinePx,
-      origOffset: timeToOffsetMins(startTime),
+      origStartTime: startTime,
+      origOffset,
       origDuration: duration,
-      lastAppliedKey: '',
+      lastAppliedKey:
+        mode === 'move' ? `move:${offsetMinsToTime(origOffset)}` : `resize:${duration}`,
       latestPatch: null,
     }
   }

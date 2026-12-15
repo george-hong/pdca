@@ -172,6 +172,8 @@ dist-standalone/
    ```
 
 > 如需绑定域名与 HTTPS，可使用 Nginx 反向代理至 `http://127.0.0.1:3000`，并在 `config/app.config.json` 中将 `auth.cookieSecure` 设为 `true`。
+>
+> **安全提示（防登录限流绕过）**：未接入可信 CDN 时请在 Nginx 中显式配置 `proxy_set_header X-Forwarded-For $remote_addr;` 覆盖客户端伪造的请求头，并将 `3000` 端口绑定或防火墙限制为仅允许 `127.0.0.1` 访问，防止绕过反代直连端口或伪造请求头绕过按 IP 登录限流。
 
 ### 后续增量更新（秒级生效）
 

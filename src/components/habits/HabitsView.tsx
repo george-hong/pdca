@@ -98,7 +98,7 @@ export function HabitsView({
               onChange={(e) => setTargetMinutesInput(e.target.value)}
               className="w-full px-3 py-2 pr-14 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
-            <span className="absolute right-3 top-2.5 text-xs text-slate-400">目标分钟</span>
+            <span className="absolute right-3 top-2.5 text-xs text-slate-400 pointer-events-none">目标分钟</span>
           </div>
           <button
             type="submit"

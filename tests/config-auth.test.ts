@@ -149,10 +149,10 @@ describe('Task 2: Runtime config hot-reload, account auth, rate limiting, DB poo
     const verified = await verifySessionToken(token, configA)
     expect(verified).toEqual({ username: 'admin' })
 
-    // Tampered signature
+    // Tampered signature (flip first base64url char so all 6 bits map into byte 0)
     const parts = token.split('.')
-    const lastChar = parts[2]?.slice(-1) === 'a' ? 'b' : 'a'
-    const tamperedToken = `${parts[0]}.${parts[1]}.${parts[2]?.slice(0, -1)}${lastChar}`
+    const firstChar = parts[2]?.[0] === 'A' ? 'B' : 'A'
+    const tamperedToken = `${parts[0]}.${parts[1]}.${firstChar}${parts[2]?.slice(1)}`
     expect(await verifySessionToken(tamperedToken, configA)).toBeNull()
 
     // Malformed token
@@ -160,6 +160,27 @@ describe('Task 2: Runtime config hot-reload, account auth, rate limiting, DB poo
 
     // Changed jwtSecret
     expect(await verifySessionToken(token, configB)).toBeNull()
+
+    // Removed account from config immediately invalidates an otherwise valid signed token
+    const configWithoutAdmin = createSampleConfig({
+      jwtSecret: 'secret-alpha-key-for-signing-jwt-tokens',
+      accounts: [{ username: 'other_user', password: 'other-password-123' }],
+    })
+    expect(await verifySessionToken(token, configWithoutAdmin)).toBeNull()
+  })
+
+  it('3b. verifySessionToken immediately returns null after removing account from app.config.json', async () => {
+    const token = await signSessionToken('admin')
+    expect(await verifySessionToken(token)).toEqual({ username: 'admin' })
+
+    const updatedConfig = createSampleConfig({
+      accounts: [{ username: 'remaining_user', password: 'remaining-password-123' }],
+    })
+    writeFileSync(tempConfigPath, JSON.stringify(updatedConfig, null, 2), 'utf-8')
+    const futureTime = new Date(Date.now() + 15_000)
+    utimesSync(tempConfigPath, futureTime, futureTime)
+
+    expect(await verifySessionToken(token)).toBeNull()
   })
 
   it('4. LoginRateLimiter blocks IP after 5 consecutive failures, unblocks after 15-minute window, and resets on success', () => {
@@ -191,6 +212,36 @@ describe('Task 2: Runtime config hot-reload, account auth, rate limiting, DB poo
     expect(limiter.isBlocked(ip, baseNow + 2_000_000)).toBe(true)
     limiter.reset(ip)
     expect(limiter.isBlocked(ip, baseNow + 2_000_000)).toBe(false)
+  })
+
+  it('4b. LoginRateLimiter opportunistically prunes expired IPs above 1000 entries and enforces hard cap by evicting oldest IP', () => {
+    const limiter = new LoginRateLimiter()
+    const baseNow = 1_700_000_000_000
+    const fifteenMinutesMs = 15 * 60 * 1000
+
+    for (let i = 0; i < 1005; i++) {
+      limiter.recordFailure(`10.0.${Math.floor(i / 250)}.${i % 250}`, baseNow)
+    }
+    expect(limiter.trackedIpCount).toBe(1005)
+
+    // After the 15-minute window expires, recording a new failure prunes all 1005 stale IPs
+    limiter.recordFailure('192.0.2.55', baseNow + fifteenMinutesMs + 1)
+    expect(limiter.trackedIpCount).toBe(1)
+
+    // Hard cap evicts oldest inserted Map key when full
+    const cappedLimiter = new LoginRateLimiter(fifteenMinutesMs, 2, 3)
+    cappedLimiter.recordFailure('198.51.100.1', baseNow)
+    cappedLimiter.recordFailure('198.51.100.1', baseNow + 10)
+    expect(cappedLimiter.isBlocked('198.51.100.1', baseNow + 20)).toBe(true)
+
+    cappedLimiter.recordFailure('198.51.100.2', baseNow + 30)
+    cappedLimiter.recordFailure('198.51.100.3', baseNow + 40)
+    expect(cappedLimiter.trackedIpCount).toBe(3)
+
+    // 4th distinct active IP triggers eviction of oldest key ('198.51.100.1')
+    cappedLimiter.recordFailure('198.51.100.4', baseNow + 50)
+    expect(cappedLimiter.trackedIpCount).toBe(3)
+    expect(cappedLimiter.isBlocked('198.51.100.1', baseNow + 50)).toBe(false)
   })
 
   it('extracts client IP safely from x-forwarded-for, x-real-ip, or falls back to 127.0.0.1', () => {

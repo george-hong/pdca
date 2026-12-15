@@ -108,7 +108,13 @@ export async function verifySessionToken(
         : typeof payload.sub === 'string' && payload.sub.length > 0
           ? payload.sub
           : null
-    return username ? { username } : null
+    if (!username) {
+      return null
+    }
+    const accountExists = appConfig.auth.accounts.some((item) =>
+      safeComparePlaintext(item.username, username)
+    )
+    return accountExists ? { username } : null
   } catch {
     return null
   }

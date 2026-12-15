@@ -44,6 +44,72 @@ function parseTaskStatus(value: string): TaskStatus {
   return 'planned'
 }
 
+interface ModalFormValues {
+  title: string
+  category: TaskCategory
+  status: TaskStatus
+  isUnplanned: boolean
+  planStart: string
+  planMinutes: string
+  planNote: string
+  actualStart: string
+  actualMinutes: string
+  actualNote: string
+  checkReason: string
+}
+
+function deriveModalFormValues(modalState: TaskModalState): ModalFormValues {
+  if (modalState.mode === 'create') {
+    const unplanned = modalState.isUnplanned
+    return {
+      title: '',
+      category: 'work',
+      isUnplanned: unplanned,
+      status: unplanned ? 'done' : 'planned',
+      planStart: unplanned ? '' : modalState.startTime || '09:00',
+      planMinutes: String(unplanned ? 0 : modalState.minutes || 45),
+      planNote: '',
+      actualStart: unplanned ? modalState.startTime || '09:00' : '',
+      actualMinutes: String(unplanned ? modalState.minutes || 45 : 0),
+      actualNote: '',
+      checkReason: '',
+    }
+  }
+
+  if (modalState.mode === 'edit') {
+    const { task } = modalState
+    const unplanned = Boolean(task.isUnplanned)
+    return {
+      title: task.title,
+      category: task.category,
+      isUnplanned: unplanned,
+      status: task.status,
+      planStart: task.planStart || (unplanned ? '' : '09:00'),
+      planMinutes: String(task.planMinutes || 0),
+      planNote: task.planNote || '',
+      actualStart:
+        task.actualStart || (task.actualMinutes > 0 ? task.planStart || '09:00' : ''),
+      actualMinutes: String(task.actualMinutes || 0),
+      actualNote: task.actualNote || '',
+      checkReason: task.checkReason || '',
+    }
+  }
+
+  return {
+    title: '',
+    category: 'work',
+    status: 'planned',
+    isUnplanned: false,
+    planStart: '09:00',
+    planMinutes: '45',
+    planNote: '',
+    actualStart: '',
+    actualMinutes: '0',
+    actualNote: '',
+    checkReason: '',
+  }
+}
+
 export function TaskDetailModal({
   modalState,
   currentDate,
@@ -52,17 +118,18 @@ export function TaskDetailModal({
   onUpdateTask,
   onDeleteTask,
 }: TaskDetailModalProps) {
-  const [title, setTitle] = useState<string>('')
-  const [category, setCategory] = useState<TaskCategory>('work')
-  const [status, setStatus] = useState<TaskStatus>('planned')
-  const [isUnplanned, setIsUnplanned] = useState<boolean>(false)
-  const [planStart, setPlanStart] = useState<string>('09:00')
-  const [planMinutes, setPlanMinutes] = useState<string>('45')
-  const [planNote, setPlanNote] = useState<string>('')
-  const [actualStart, setActualStart] = useState<string>('')
-  const [actualMinutes, setActualMinutes] = useState<string>('0')
-  const [actualNote, setActualNote] = useState<string>('')
-  const [checkReason, setCheckReason] = useState<string>('')
+  const initialValues = deriveModalFormValues(modalState)
+  const [title, setTitle] = useState<string>(initialValues.title)
+  const [category, setCategory] = useState<TaskCategory>(initialValues.category)
+  const [status, setStatus] = useState<TaskStatus>(initialValues.status)
+  const [isUnplanned, setIsUnplanned] = useState<boolean>(initialValues.isUnplanned)
+  const [planStart, setPlanStart] = useState<string>(initialValues.planStart)
+  const [planMinutes, setPlanMinutes] = useState<string>(initialValues.planMinutes)
+  const [planNote, setPlanNote] = useState<string>(initialValues.planNote)
+  const [actualStart, setActualStart] = useState<string>(initialValues.actualStart)
+  const [actualMinutes, setActualMinutes] = useState<string>(initialValues.actualMinutes)
+  const [actualNote, setActualNote] = useState<string>(initialValues.actualNote)
+  const [checkReason, setCheckReason] = useState<string>(initialValues.checkReason)
   const [saving, setSaving] = useState<boolean>(false)
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
@@ -72,20 +139,20 @@ export function TaskDetailModal({
       return
     }
 
-    if (modalState.mode === 'create') {
-      const unplanned = modalState.isUnplanned
-      setTitle('')
-      setCategory('work')
-      setIsUnplanned(unplanned)
-      setStatus(unplanned ? 'done' : 'planned')
-      setPlanStart(unplanned ? '' : modalState.startTime || '09:00')
-      setPlanMinutes(String(unplanned ? 0 : modalState.minutes || 45))
-      setPlanNote('')
-      setActualStart(unplanned ? modalState.startTime || '09:00' : '')
-      setActualMinutes(String(unplanned ? modalState.minutes || 45 : 0))
-      setActualNote('')
-      setCheckReason('')
+    const next = deriveModalFormValues(modalState)
+    setTitle(next.title)
+    setCategory(next.category)
+    setIsUnplanned(next.isUnplanned)
+    setStatus(next.status)
+    setPlanStart(next.planStart)
+    setPlanMinutes(next.planMinutes)
+    setPlanNote(next.planNote)
+    setActualStart(next.actualStart)
+    setActualMinutes(next.actualMinutes)
+    setActualNote(next.actualNote)
+    setCheckReason(next.checkReason)
 
+    if (modalState.mode === 'create') {
       const timer = setTimeout(() => {
         titleInputRef.current?.focus()
       }, 50)
@@ -93,19 +160,6 @@ export function TaskDetailModal({
         clearTimeout(timer)
       }
     }
-
-    const { task } = modalState
-    setTitle(task.title)
-    setCategory(task.category)
-    setIsUnplanned(Boolean(task.isUnplanned))
-    setStatus(task.status)
-    setPlanStart(task.planStart || '09:00')
-    setPlanMinutes(String(task.planMinutes || 0))
-    setPlanNote(task.planNote || '')
-    setActualStart(task.actualStart || task.planStart || '09:00')
-    setActualMinutes(String(task.actualMinutes || 0))
-    setActualNote(task.actualNote || '')
-    setCheckReason(task.checkReason || '')
   }, [modalState])
 
   useEffect(() => {
@@ -185,7 +239,7 @@ export function TaskDetailModal({
         Math.min(TOTAL_DAY_MINS, Math.round(Number(actualMinutes) || 0))
       )
       nextActualStart =
-        nextActualMinutes > 0 ? actualStart || nextPlanStart : actualStart
+        nextActualMinutes > 0 ? actualStart || nextPlanStart : ''
     }
 
     const trimmedActualNote = actualNote.trim()
@@ -390,6 +444,7 @@ export function TaskDetailModal({
                 <input
                   id="edit-plan-start"
                   type="time"
+                  disabled={isUnplanned}
                   value={planStart}
                   onChange={(e) => setPlanStart(e.target.value)}
                   className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white"
@@ -406,8 +461,9 @@ export function TaskDetailModal({
                   id="edit-plan-minutes"
                   type="number"
                   min={0}
-                  max={480}
-                  step={15}
+                  max={TOTAL_DAY_MINS}
+                  step={5}
+                  disabled={isUnplanned}
                   value={planMinutes}
                   onChange={(e) => setPlanMinutes(e.target.value)}
                   className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white"
@@ -417,6 +473,7 @@ export function TaskDetailModal({
             <input
               id="edit-plan-note"
               type="text"
+              disabled={isUnplanned}
               value={planNote}
               onChange={(e) => setPlanNote(e.target.value)}
               placeholder="预期产出 / 计划备注"
@@ -463,7 +520,7 @@ export function TaskDetailModal({
                   id="edit-actual-minutes"
                   type="number"
                   min={0}
-                  max={480}
+                  max={TOTAL_DAY_MINS}
                   step={5}
                   value={actualMinutes}
                   onChange={(e) => setActualMinutes(e.target.value)}

@@ -100,15 +100,90 @@ const EMPTY_REVIEW: DailyReview = {
 
 const TOAST_DURATION_MS = 2400
 
+interface DeferTasksResult {
+  deferredCount: number
+  targetDate: string
+  deferredTaskIds: string[]
+  createdTasks: PdcaTask[]
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function extractErrorMessage(payload: unknown, fallback: string): string {
+function isPdcaTask(val: unknown): val is PdcaTask {
+  return (
+    isRecord(val) &&
+    typeof val.id === 'string' &&
+    typeof val.date === 'string' &&
+    typeof val.title === 'string'
+  )
+}
+
+function isHabitLogEntry(val: unknown): val is HabitLogEntry {
+  return (
+    isRecord(val) &&
+    typeof val.done === 'boolean' &&
+    typeof val.actualMinutes === 'number'
+  )
+}
+
+function isPdcaHabit(val: unknown): val is PdcaHabit {
+  return (
+    isRecord(val) &&
+    typeof val.id === 'string' &&
+    typeof val.name === 'string' &&
+    typeof val.targetMinutes === 'number' &&
+    isRecord(val.logs)
+  )
+}
+
+function isDailyReview(val: unknown): val is DailyReview {
+  return (
+    isRecord(val) &&
+    typeof val.wins === 'string' &&
+    typeof val.blockers === 'string' &&
+    typeof val.actNext === 'string'
+  )
+}
+
+function isWorkspacePayload(val: unknown): val is WorkspacePayload {
+  return (
+    isRecord(val) &&
+    typeof val.date === 'string' &&
+    Array.isArray(val.tasks) &&
+    Array.isArray(val.habits) &&
+    isDailyReview(val.review)
+  )
+}
+
+function isDeferTasksResult(val: unknown): val is DeferTasksResult {
+  return (
+    isRecord(val) &&
+    typeof val.deferredCount === 'number' &&
+    typeof val.targetDate === 'string' &&
+    Array.isArray(val.deferredTaskIds) &&
+    Array.isArray(val.createdTasks)
+  )
+}
+
+export async function readJsonSafe(res: Response): Promise<unknown> {
+  try {
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
+export function extractErrorMessage(
+  payload: unknown,
+  fallback: string,
+  status?: number
+): string {
   if (isRecord(payload) && typeof payload.error === 'string' && payload.error.trim().length > 0) {
     return payload.error
   }
-  return fallback
+  return status !== undefined ? `${fallback}（HTTP ${status}）` : fallback
 }
 
 function redirectToLoginIfUnauthorized(status: number): boolean {
@@ -494,20 +569,22 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (redirectToLoginIfUnauthorized(res.status)) {
           return
         }
-        const payload = (await res.json()) as unknown
+        const payload = await readJsonSafe(res)
         if (!res.ok) {
-          throw new Error(extractErrorMessage(payload, '加载工作台数据失败'))
+          throw new Error(extractErrorMessage(payload, '加载工作台数据失败', res.status))
+        }
+        if (!isWorkspacePayload(payload)) {
+          throw new Error(`加载工作台数据失败（HTTP ${res.status}）`)
         }
         if (seq !== fetchSeqRef.current) {
           return
         }
-        const ws = payload as WorkspacePayload
         dispatchSync({
           type: 'WORKSPACE_LOADED',
           payload: {
-            tasks: ws.tasks,
-            habits: ws.habits,
-            review: ws.review,
+            tasks: payload.tasks,
+            habits: payload.habits,
+            review: payload.review,
           },
         })
       } catch (err) {
@@ -557,11 +634,14 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (redirectToLoginIfUnauthorized(res.status)) {
           return null
         }
-        const payload = (await res.json()) as unknown
+        const payload = await readJsonSafe(res)
         if (!res.ok) {
-          throw new Error(extractErrorMessage(payload, '创建任务失败'))
+          throw new Error(extractErrorMessage(payload, '创建任务失败', res.status))
         }
-        const created = (payload as { task: PdcaTask }).task
+        if (!isRecord(payload) || !isPdcaTask(payload.task)) {
+          throw new Error(`创建任务失败（HTTP ${res.status}）`)
+        }
+        const created = payload.task
         dispatchSync({ type: 'TASK_ADDED', task: created })
         showToast(
           created.isUnplanned
@@ -610,11 +690,14 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
           if (redirectToLoginIfUnauthorized(res.status)) {
             throw new Error('登录状态已过期，请重新登录')
           }
-          const payload = (await res.json()) as unknown
+          const payload = await readJsonSafe(res)
           if (!res.ok) {
-            throw new Error(extractErrorMessage(payload, '保存任务更新失败'))
+            throw new Error(extractErrorMessage(payload, '保存任务更新失败', res.status))
           }
-          return (payload as { task: PdcaTask }).task
+          if (!isRecord(payload) || !isPdcaTask(payload.task)) {
+            throw new Error(`保存任务更新失败（HTTP ${res.status}）`)
+          }
+          return payload.task
         },
       })
     },
@@ -630,9 +713,9 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (redirectToLoginIfUnauthorized(res.status)) {
           return false
         }
-        const payload = (await res.json()) as unknown
+        const payload = await readJsonSafe(res)
         if (!res.ok) {
-          throw new Error(extractErrorMessage(payload, '删除任务失败'))
+          throw new Error(extractErrorMessage(payload, '删除任务失败', res.status))
         }
         dispatchSync({ type: 'TASK_DELETED', id })
         showToast('已删除该计划项')
@@ -657,16 +740,14 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (redirectToLoginIfUnauthorized(res.status)) {
           return 0
         }
-        const payload = (await res.json()) as unknown
+        const payload = await readJsonSafe(res)
         if (!res.ok) {
-          throw new Error(extractErrorMessage(payload, '顺延未完成任务失败'))
+          throw new Error(extractErrorMessage(payload, '顺延未完成任务失败', res.status))
         }
-        const result = payload as {
-          deferredCount: number
-          targetDate: string
-          deferredTaskIds: string[]
-          createdTasks: PdcaTask[]
+        if (!isDeferTasksResult(payload)) {
+          throw new Error(`顺延未完成任务失败（HTTP ${res.status}）`)
         }
+        const result = payload
         if (result.deferredCount === 0) {
           showToast('今日没有需要顺延的未完成任务')
           return 0
@@ -714,11 +795,14 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (redirectToLoginIfUnauthorized(res.status)) {
           return null
         }
-        const payload = (await res.json()) as unknown
+        const payload = await readJsonSafe(res)
         if (!res.ok) {
-          throw new Error(extractErrorMessage(payload, '添加习惯失败'))
+          throw new Error(extractErrorMessage(payload, '添加习惯失败', res.status))
         }
-        const created = (payload as { habit: PdcaHabit }).habit
+        if (!isRecord(payload) || !isPdcaHabit(payload.habit)) {
+          throw new Error(`添加习惯失败（HTTP ${res.status}）`)
+        }
+        const created = payload.habit
         dispatchSync({ type: 'HABIT_ADDED', habit: created })
         showToast('已添加新习惯')
         return created
@@ -739,9 +823,9 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (redirectToLoginIfUnauthorized(res.status)) {
           return false
         }
-        const payload = (await res.json()) as unknown
+        const payload = await readJsonSafe(res)
         if (!res.ok) {
-          throw new Error(extractErrorMessage(payload, '删除习惯失败'))
+          throw new Error(extractErrorMessage(payload, '删除习惯失败', res.status))
         }
         dispatchSync({ type: 'HABIT_DELETED', id })
         showToast('已删除习惯项')
@@ -775,11 +859,14 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
           if (redirectToLoginIfUnauthorized(res.status)) {
             throw new Error('登录状态已过期，请重新登录')
           }
-          const payload = (await res.json()) as unknown
+          const payload = await readJsonSafe(res)
           if (!res.ok) {
-            throw new Error(extractErrorMessage(payload, '打卡同步失败'))
+            throw new Error(extractErrorMessage(payload, '打卡同步失败', res.status))
           }
-          return (payload as { log: HabitLogEntry }).log
+          if (!isRecord(payload) || !isHabitLogEntry(payload.log)) {
+            throw new Error(`打卡同步失败（HTTP ${res.status}）`)
+          }
+          return payload.log
         },
       })
     },
@@ -798,11 +885,14 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (redirectToLoginIfUnauthorized(res.status)) {
           return false
         }
-        const payload = (await res.json()) as unknown
+        const payload = await readJsonSafe(res)
         if (!res.ok) {
-          throw new Error(extractErrorMessage(payload, '保存复盘记录失败'))
+          throw new Error(extractErrorMessage(payload, '保存复盘记录失败', res.status))
         }
-        const saved = (payload as { review: DailyReview }).review
+        if (!isRecord(payload) || !isDailyReview(payload.review)) {
+          throw new Error(`保存复盘记录失败（HTTP ${res.status}）`)
+        }
+        const saved = payload.review
         if (targetDate === currentDate) {
           dispatchSync({ type: 'REVIEW_SAVED', review: saved })
         }
@@ -825,9 +915,12 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
       if (redirectToLoginIfUnauthorized(res.status)) {
         return false
       }
-      const payload = (await res.json()) as unknown
+      const payload = await readJsonSafe(res)
       if (!res.ok) {
-        throw new Error(extractErrorMessage(payload, '导出备份数据失败'))
+        throw new Error(extractErrorMessage(payload, '导出备份数据失败', res.status))
+      }
+      if (payload === null) {
+        throw new Error(`导出备份数据失败（HTTP ${res.status}）`)
       }
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
         type: 'application/json',
@@ -853,14 +946,14 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (typeof File !== 'undefined' && source instanceof File) {
           const text = await source.text()
           try {
-            parsedBody = JSON.parse(text) as unknown
+            parsedBody = JSON.parse(text)
           } catch {
             showToast('解析 JSON 文件失败')
             return false
           }
         } else if (typeof source === 'string') {
           try {
-            parsedBody = JSON.parse(source) as unknown
+            parsedBody = JSON.parse(source)
           } catch {
             showToast('解析 JSON 文件失败')
             return false
@@ -877,9 +970,9 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (redirectToLoginIfUnauthorized(res.status)) {
           return false
         }
-        const payload = (await res.json()) as unknown
+        const payload = await readJsonSafe(res)
         if (!res.ok) {
-          throw new Error(extractErrorMessage(payload, 'JSON 格式不符合 PDCA 数据结构'))
+          throw new Error(extractErrorMessage(payload, 'JSON 格式不符合 PDCA 数据结构', res.status))
         }
         await fetchWorkspaceForDate(currentDate)
         showToast('数据导入成功')
@@ -904,9 +997,12 @@ export function useWorkspace(initialDate?: string): UseWorkspaceReturn {
         if (redirectToLoginIfUnauthorized(res.status)) {
           return false
         }
-        const payload = (await res.json()) as unknown
+        const payload = await readJsonSafe(res)
         if (!res.ok) {
-          throw new Error(extractErrorMessage(payload, '恢复示例数据失败'))
+          throw new Error(extractErrorMessage(payload, '恢复示例数据失败', res.status))
+        }
+        if (targetDate !== currentDate) {
+          setCurrentDate(targetDate)
         }
         await fetchWorkspaceForDate(targetDate)
         showToast('已恢复默认示例数据')

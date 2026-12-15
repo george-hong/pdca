@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 Object.assign(globalThis, { React })
+import { TaskDetailModal } from '@/components/gantt/TaskDetailModal'
 import { HabitsView, normalizeHabitTargetMinutes } from '@/components/habits/HabitsView'
 import { OverviewView, formatHoursDiffDisplay } from '@/components/overview/OverviewView'
 import { ReportModal, copyTextWithFallback } from '@/components/overview/ReportModal'
@@ -184,6 +185,7 @@ describe('Task 7: OverviewView, ReportModal, HabitsView, WeeklyHoursChart & Revi
       expect(html).toContain('id="view-habits"')
       expect(html).toContain('id="add-habit-form"')
       expect(html).toContain('step="5"')
+      expect(html).toContain('pointer-events-none">目标分钟</span>')
       expect(html).toContain('12-05')
       expect(html).toContain('12-11')
       expect(html).toContain('英语技术阅读')
@@ -191,6 +193,37 @@ describe('Task 7: OverviewView, ReportModal, HabitsView, WeeklyHoursChart & Revi
       expect(html).toContain('3 天')
       expect(html).toContain('data-habit-toggle="h_read"')
       expect(html).toContain('data-delete-habit="h_read"')
+    })
+
+    it('renders TaskDetailModal with 1440 max minutes, 5m plan step, and disabled plan inputs when unplanned', () => {
+      const unplannedTask = makeTask({
+        id: 'u-1',
+        title: '临时故障排查',
+        isUnplanned: true,
+        planStart: '',
+        planMinutes: 0,
+        actualStart: '10:00',
+        actualMinutes: 500,
+        status: 'done',
+      })
+
+      const modalHtml = renderToStaticMarkup(
+        <TaskDetailModal
+          modalState={{ mode: 'edit', task: unplannedTask }}
+          currentDate="2026-12-11"
+          onClose={() => {}}
+          onCreateTask={async () => null}
+          onUpdateTask={async () => null}
+          onDeleteTask={async () => true}
+        />
+      )
+
+      expect(modalHtml).toContain('id="edit-plan-minutes"')
+      expect(modalHtml).toContain('max="1440"')
+      expect(modalHtml).toContain('step="5"')
+      expect(modalHtml).toContain('id="edit-plan-start" type="time" disabled=""')
+      expect(modalHtml).toContain('id="edit-plan-minutes" type="number" min="0" max="1440" step="5" disabled=""')
+      expect(modalHtml).toContain('id="edit-plan-note" type="text" disabled=""')
     })
   })
 

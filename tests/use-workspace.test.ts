@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   computeToggledHabitLog,
   createInitialWorkspaceState,
+  extractErrorMessage,
+  readJsonSafe,
   runOptimisticHabitToggle,
   runOptimisticTaskPatchCommit,
   workspaceReducer,
@@ -278,5 +280,31 @@ describe('useWorkspace optimistic reducer & rollback coordination', () => {
       },
     })
     expect(state.review.wins).toBe('完成乐观回滚封装')
+  })
+
+  it('readJsonSafe and extractErrorMessage handle non-JSON 502/504 responses without throwing SyntaxError', async () => {
+    const html502 = new Response('<html><body>502 Bad Gateway</body></html>', {
+      status: 502,
+      headers: { 'content-type': 'text/html' },
+    })
+    const parsed502 = await readJsonSafe(html502)
+    expect(parsed502).toBeNull()
+    expect(extractErrorMessage(parsed502, '加载工作台数据失败', html502.status)).toBe(
+      '加载工作台数据失败（HTTP 502）'
+    )
+
+    const text504 = new Response('Gateway Timeout', { status: 504 })
+    const parsed504 = await readJsonSafe(text504)
+    expect(parsed504).toBeNull()
+    expect(extractErrorMessage(parsed504, '保存任务更新失败', text504.status)).toBe(
+      '保存任务更新失败（HTTP 504）'
+    )
+
+    const json400 = new Response(JSON.stringify({ error: '任务标题不能为空' }), {
+      status: 400,
+      headers: { 'content-type': 'application/json' },
+    })
+    const parsed400 = await readJsonSafe(json400)
+    expect(extractErrorMessage(parsed400, '创建任务失败', json400.status)).toBe('任务标题不能为空')
   })
 })
